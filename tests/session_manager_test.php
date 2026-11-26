@@ -41,13 +41,13 @@ final class session_manager_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
-        [$question, $coachid, $studentid] = $this->setup_fixtures();
+        [$question, $coachid, $targetid] = $this->setup_fixtures();
 
-        $id = session_manager::create('Test', $question->id, $coachid, $studentid, null, ['repeats' => 2]);
+        $id = session_manager::create('Test', $question->id, $coachid, $targetid, null, ['repeats' => 2]);
         $session = $DB->get_record('tool_promptcoach_session', ['id' => $id], '*', MUST_EXIST);
         $this->assertSame(session_manager::STATUS_DRAFT, $session->status);
         $this->assertSame('frontier', $session->coachmodel);
-        $this->assertSame('small', $session->studentmodel);
+        $this->assertSame('small', $session->targetmodel);
         $this->assertSame(2, session_manager::get_settings($session)['repeats']);
 
         $DB->insert_record('tool_promptcoach_case', ['sessionid' => $id, 'response' => 'asdf', 'timecreated' => time()]);
@@ -74,10 +74,10 @@ final class session_manager_test extends \advanced_testcase {
         global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
-        [$question, $coachid, $studentid] = $this->setup_fixtures();
+        [$question, $coachid, $targetid] = $this->setup_fixtures();
         $user = $this->getDataGenerator()->create_user();
         $this->setUser($user);
-        $id = session_manager::create('Mine', $question->id, $coachid, $studentid, null, []);
+        $id = session_manager::create('Mine', $question->id, $coachid, $targetid, null, []);
 
         $contextlist = privacy\provider::get_contexts_for_userid($user->id);
         $this->assertSame([\context_system::instance()->id], array_map('intval', $contextlist->get_contextids()));
@@ -155,7 +155,7 @@ final class session_manager_test extends \advanced_testcase {
         $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
         $newcoach = $this->create_provider('bigger');
 
-        $reset = session_manager::change_models($session, $newcoach, (int) $session->studentproviderid, $judgeid);
+        $reset = session_manager::change_models($session, $newcoach, (int) $session->targetproviderid, $judgeid);
         $this->assertFalse($reset);
         $after = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
         $this->assertEquals($newcoach, $after->coachproviderid);
@@ -166,22 +166,22 @@ final class session_manager_test extends \advanced_testcase {
     }
 
     /**
-     * Changing the student deletes iterations and results, keeps cases and sends the session back to ready.
+     * Changing the target model deletes iterations and results, keeps cases and sends the session back to ready.
      */
-    public function test_change_student_resets(): void {
+    public function test_change_target_resets(): void {
         global $DB;
         $this->resetAfterTest();
         $this->setAdminUser();
         $session = $this->create_session();
         $iterationid = $this->add_iteration($session);
         $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
-        $newstudent = $this->create_provider('tiny');
+        $newtarget = $this->create_provider('tiny');
 
-        $this->assertTrue(session_manager::models_change_resets($session, (int) $session->coachproviderid, $newstudent, null));
-        $reset = session_manager::change_models($session, (int) $session->coachproviderid, $newstudent, null);
+        $this->assertTrue(session_manager::models_change_resets($session, (int) $session->coachproviderid, $newtarget, null));
+        $reset = session_manager::change_models($session, (int) $session->coachproviderid, $newtarget, null);
         $this->assertTrue($reset);
         $after = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
-        $this->assertSame('tiny', $after->studentmodel);
+        $this->assertSame('tiny', $after->targetmodel);
         $this->assertSame(session_manager::STATUS_READY, $after->status);
         $this->assertNull($after->bestiterationid);
         $this->assertFalse($DB->record_exists('tool_promptcoach_iteration', ['sessionid' => $session->id]));
@@ -202,10 +202,10 @@ final class session_manager_test extends \advanced_testcase {
         $oldcoach = (int) $session->coachproviderid;
         $newcoach = $this->create_provider('bigger');
 
-        $this->assertTrue(session_manager::models_change_resets($session, $newcoach, (int) $session->studentproviderid, null));
+        $this->assertTrue(session_manager::models_change_resets($session, $newcoach, (int) $session->targetproviderid, null));
         // Keeping the old coach as an explicit judge keeps the scores comparable.
         $this->assertFalse(
-            session_manager::models_change_resets($session, $newcoach, (int) $session->studentproviderid, $oldcoach)
+            session_manager::models_change_resets($session, $newcoach, (int) $session->targetproviderid, $oldcoach)
         );
     }
 
@@ -217,15 +217,15 @@ final class session_manager_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         $session = $this->create_session();
-        $newstudent = $this->create_provider('tiny');
+        $newtarget = $this->create_provider('tiny');
 
-        $this->assertFalse(session_manager::change_models($session, (int) $session->coachproviderid, $newstudent, null));
+        $this->assertFalse(session_manager::change_models($session, (int) $session->coachproviderid, $newtarget, null));
         $status = $DB->get_field('tool_promptcoach_session', 'status', ['id' => $session->id]);
         $this->assertSame(session_manager::STATUS_DRAFT, $status);
 
         try {
-            session_manager::change_models($session, $newstudent, $newstudent, null);
-            $this->fail('Same coach and student accepted');
+            session_manager::change_models($session, $newtarget, $newtarget, null);
+            $this->fail('Same coach and target model accepted');
         } catch (\moodle_exception $e) {
             $this->assertSame('err_samemodel', $e->errorcode);
         }
@@ -233,6 +233,6 @@ final class session_manager_test extends \advanced_testcase {
         $session->status = session_manager::STATUS_RUNNING;
         $this->assertFalse(session_manager::models_changeable($session));
         $this->expectException(\moodle_exception::class);
-        session_manager::change_models($session, (int) $session->coachproviderid, (int) $session->studentproviderid, null);
+        session_manager::change_models($session, (int) $session->coachproviderid, (int) $session->targetproviderid, null);
     }
 }

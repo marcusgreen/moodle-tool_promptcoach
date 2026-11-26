@@ -22,9 +22,9 @@ use tool_promptcoach\local\llm_client;
 use tool_promptcoach\local\provider_exception;
 
 /**
- * Grades every case with one iteration's prompt on the student model, then judges the feedback.
+ * Grades every case with one iteration's prompt on the target model, then judges the feedback.
  *
- * Student grading goes through qtype_aitext_question::grade_response() on a forced_question, so
+ * Target model grading goes through qtype_aitext_question::grade_response() on a forced_question, so
  * the AIText template, role prompt, JSON prompt, system instruction and mark parsing are exactly
  * those of real grading. Work is resumable: attempts and judgements already stored are skipped.
  *
@@ -44,23 +44,23 @@ class evaluator {
      *
      * @param \stdClass $session
      * @param \stdClass $iteration
-     * @param \core_ai\provider $student
+     * @param \core_ai\provider $target
      * @param llm_client $judge
      * @param \Closure|null $oncall called after each LLM call, with a stage label, for progress
      * @return bool false if the session stopped running part way (cancelled)
-     * @throws provider_exception if the student or judge provider fails in a way every call would
+     * @throws provider_exception if the target model or judge provider fails in a way every call would
      */
     public static function evaluate(
         \stdClass $session,
         \stdClass $iteration,
-        \core_ai\provider $student,
+        \core_ai\provider $target,
         llm_client $judge,
         ?\Closure $oncall = null
     ): bool {
         global $DB;
         $settings = session_manager::get_settings($session);
         $cases = case_manager::get_cases($session->id);
-        $question = self::make_question($session, $iteration, $student);
+        $question = self::make_question($session, $iteration, $target);
 
         $done = [];
         foreach ($DB->get_records('tool_promptcoach_result', ['iterationid' => $iteration->id], '', 'id, caseid, attempt') as $r) {
@@ -167,18 +167,18 @@ class evaluator {
     }
 
     /**
-     * The session's question, forced to the student provider, with the iteration's prompt.
+     * The session's question, forced to the target model provider, with the iteration's prompt.
      *
      * @param \stdClass $session
      * @param \stdClass $iteration
-     * @param \core_ai\provider $student
+     * @param \core_ai\provider $target
      * @return forced_question
      */
-    private static function make_question(\stdClass $session, \stdClass $iteration, \core_ai\provider $student): forced_question {
+    private static function make_question(\stdClass $session, \stdClass $iteration, \core_ai\provider $target): forced_question {
         global $CFG;
         require_once($CFG->libdir . '/questionlib.php');
         $loaded = question_bank::load_question($session->questionid);
-        $question = self::$questionfactory ? (self::$questionfactory)($loaded, $student) : forced_question::from($loaded, $student);
+        $question = self::$questionfactory ? (self::$questionfactory)($loaded, $target) : forced_question::from($loaded, $target);
         $question->aiprompt = (string) $iteration->aiprompt;
         $question->markscheme = (string) $iteration->markscheme;
         $question->defaultmark = (float) $session->defaultmark;
@@ -237,7 +237,7 @@ class evaluator {
     }
 
     /**
-     * Ask the judge whether the student's feedback matches the expected feedback, and store the verdict.
+     * Ask the judge whether the target model's feedback matches the expected feedback, and store the verdict.
      *
      * A failed judgement is stored as score 0 with the error as the reason, so the loop can continue.
      *

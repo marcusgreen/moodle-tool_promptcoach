@@ -15,7 +15,7 @@
 // along with Moodle.  If not, see <https://www.gnu.org/licenses/>.
 
 /**
- * Change the coach, student and judge models of an existing coaching session.
+ * Change the coach, target and judge models of an existing coaching session.
  *
  * @package    tool_promptcoach
  * @copyright  2026 Marcus Green
@@ -53,7 +53,7 @@ if ($form->is_cancelled()) {
     redirect($returnurl);
 }
 if ($data = $form->get_data()) {
-    $reset = session_manager::change_models($session, (int) $data->coachid, (int) $data->studentid, (int) $data->judgeid ?: null);
+    $reset = session_manager::change_models($session, (int) $data->coachid, (int) $data->targetid, (int) $data->judgeid ?: null);
     $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id], '*', MUST_EXIST);
     redirect(
         session_page::url($session),

@@ -4,7 +4,7 @@
     xsi:noNamespaceSchemaLocation="../../../../lib/xmldb/xmldb.xsd"
 >
   <TABLES>
-    <TABLE NAME="tool_promptcoach_session" COMMENT="One coaching session: a coach model refining one AIText question prompt for a student model">
+    <TABLE NAME="tool_promptcoach_session" COMMENT="One coaching session: a coach model refining one AIText question prompt for a target model">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="name" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
@@ -17,9 +17,9 @@
         <FIELD NAME="coachproviderid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="ai_providers.id of the coach (frontier) model"/>
         <FIELD NAME="coachname" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="coachmodel" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
-        <FIELD NAME="studentproviderid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="ai_providers.id of the student (small) model"/>
-        <FIELD NAME="studentname" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
-        <FIELD NAME="studentmodel" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
+        <FIELD NAME="targetproviderid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false" COMMENT="ai_providers.id of the target (small) model"/>
+        <FIELD NAME="targetname" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
+        <FIELD NAME="targetmodel" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="judgeproviderid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Optional separate feedback judge; null means the coach judges"/>
         <FIELD NAME="settings" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON: maxiterations, target, patience, repeats, holdout, casecount, editmarkscheme"/>
         <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="draft" SEQUENCE="false" COMMENT="draft, generating, ready, queued, running, done, failed or cancelled"/>
@@ -84,7 +84,7 @@
         <INDEX NAME="sessioniteration" UNIQUE="true" FIELDS="sessionid, iteration"/>
       </INDEXES>
     </TABLE>
-    <TABLE NAME="tool_promptcoach_result" COMMENT="One student grading of one case with one iteration's prompt">
+    <TABLE NAME="tool_promptcoach_result" COMMENT="One target model grading of one case with one iteration's prompt">
       <FIELDS>
         <FIELD NAME="id" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="true"/>
         <FIELD NAME="iterationid" TYPE="int" LENGTH="10" NOTNULL="true" SEQUENCE="false"/>

@@ -24,7 +24,7 @@ global $CFG;
 require_once($CFG->libdir . '/formslib.php');
 
 /**
- * Pick the question, the coach, student and judge models, and the loop settings for a new session.
+ * Pick the question, the coach, target and judge models, and the loop settings for a new session.
  *
  * Custom data: courseid, categoryid, questions (from question_finder::get_questions()).
  *
@@ -100,7 +100,7 @@ class setup_form extends \moodleform {
     }
 
     /**
-     * Validation: a listed question, different coach and student, sensible target.
+     * Validation: a listed question, different coach and target, sensible target.
      *
      * @param array $data
      * @param array $files

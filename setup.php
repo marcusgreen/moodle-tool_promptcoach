@@ -65,7 +65,7 @@ if ($categoryid) {
             $data->name,
             (int) $data->questionid,
             (int) $data->coachid,
-            (int) $data->studentid,
+            (int) $data->targetid,
             (int) $data->judgeid ?: null,
             (array) $data
         );

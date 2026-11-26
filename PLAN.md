@@ -10,10 +10,10 @@ question at a time.
 A **coaching session** works on one AIText question with two core AI provider instances:
 
 - **Coach** (frontier model): writes test responses with expected marks + feedback, judges the
-  student's feedback, and rewrites the prompt.
-- **Student** (small model): grades responses with the current prompt, exactly as AIText would.
+  target model's feedback, and rewrites the prompt.
+- **Target** (small model): grades responses with the current prompt, exactly as AIText would.
 
-The loop iterates until the student's marks and feedback match the expected ones closely enough,
+The loop iterates until the target model's marks and feedback match the expected ones closely enough,
 or a budget is reached. The best prompt can then be saved as a new question version.
 
 ## Decisions
@@ -23,14 +23,14 @@ or a budget is reached. The best prompt can then be saved as a new question vers
 - **Forcing the provider**: `local\forced_question` subclasses `qtype_aitext_question` and
   overrides `perform_request()` (copied from tool_modelcompare, own namespace, no cross-plugin
   dependency). Coach calls go through `local\llm_client`, which uses the same processor resolution.
-- **Student grading** goes through `grade_response()` on a clone of the question with the candidate
+- **Target model grading** goes through `grade_response()` on a clone of the question with the candidate
   `aiprompt`/`markscheme` set, so the real AIText template, role prompt, JSON prompt and
   mark parsing are used. `lastaiprompt` is stored as `promptsent`.
 - **What the coach may edit**: `aiprompt` always; `markscheme` only when the session setting
   `editmarkscheme` is on (default off). The AIText template/role/JSON prompts are never changed.
   If the original `aiprompt` uses expert mode (`{{response}}`), every rewrite must keep
   `{{response}}`; the refiner rejects rewrites that drop it.
-- **Feedback judging**: the coach scores each student feedback against the expected feedback
+- **Feedback judging**: the coach scores the target model's feedback against the expected feedback
   (0 = contradicts, 1 = partially conveys, 2 = same judgement and key points). Optional third
   "judge" provider to reduce self-preference bias (setting `judgeproviderid`, default = coach).
 - **Apply**: copy the prompt, or save as a **new question version** (never overwrite in place),
@@ -39,7 +39,7 @@ or a budget is reached. The best prompt can then be saved as a new question vers
   a web service.
 
 ## Workflow
-1. **Setup** (`setup.php`): course → category → AIText question; coach, student, optional judge;
+1. **Setup** (`setup.php`): course → category → AIText question; coach, target model, optional judge;
    settings: max iterations (default 5), target score (0.9), patience (2), repeats (1–3),
    holdout % (25), generated case count (10), editmarkscheme (off).
 2. **Cases** (`cases.php`) — three sources:
@@ -52,7 +52,7 @@ or a budget is reached. The best prompt can then be saved as a new question vers
    - **Review gate**: user edits/deletes/locks cases and confirms before the loop can start.
      Each case records whether its expectation was set by a human or the coach.
    - Cases are split train/holdout (anchors always train).
-3. **Baseline** (iteration 0): student grades all cases × repeats with the original prompt;
+3. **Baseline** (iteration 0): target model grades all cases × repeats with the original prompt;
    judge scores feedback; scores stored.
 4. **Coaching loop**: for i = 1..max while score < target and no-improvement count < patience:
    - Coach gets current prompt (+ markscheme), the wrapped `promptsent` for one case (so it
@@ -60,7 +60,7 @@ or a budget is reached. The best prompt can then be saved as a new question vers
      mark/feedback/judge reason, and the history of previous prompts + scores.
    - Coach returns `{"aiprompt": "...", "markscheme": "...", "rationale": "..."}`.
    - Validate (non-empty, length ≤ `maxpromptlength`, `{{response}}` kept in expert mode).
-   - Student re-grades all cases (train + holdout); judge scores; iteration scores stored.
+   - Target model re-grades all cases (train + holdout); judge scores; iteration scores stored.
    - Best iteration = highest holdout score (train score as tiebreak). **Best, not last.**
 5. **Results** (`view.php`): score per iteration (train vs holdout) chart, prompt diff vs
    original, per-case table (expected vs actual mark, feedback, judge score), token totals per role.
@@ -77,13 +77,13 @@ setscore  = mean casescore over cases in the split
 Defaults: `w_mark` 0.7, `w_sd` 0.5 (admin settings). Errors count as casescore 0.
 
 ## Cost guard
-Calls per iteration ≈ cases × repeats × 2 (student + judge) + 1 (refine). Estimated total
+Calls per iteration ≈ cases × repeats × 2 (target model + judge) + 1 (refine). Estimated total
 (generation + baseline + max iterations) shown before start; rejected above `maxcalls`.
 
 ## DB
 | Table | Fields |
 |---|---|
-| `tool_promptcoach_session` | id, name, questionid, questionname, contextid, origaiprompt, origmarkscheme, defaultmark, coachproviderid, coachname, coachmodel, studentproviderid, studentname, studentmodel, judgeproviderid, settings (JSON), status, stage, total, completed, bestiterationid, appliedquestionid, usermodified, timecreated, timemodified |
+| `tool_promptcoach_session` | id, name, questionid, questionname, contextid, origaiprompt, origmarkscheme, defaultmark, coachproviderid, coachname, coachmodel, targetproviderid, targetname, targetmodel, judgeproviderid, settings (JSON), status, stage, total, completed, bestiterationid, appliedquestionid, usermodified, timecreated, timemodified |
 | `tool_promptcoach_case` | id, sessionid, source (anchor/imported/generated), category, response, expectedfraction, expectedfeedback, expectationby (human/coach), split (train/holdout), locked, sortorder, timecreated |
 | `tool_promptcoach_iteration` | id, sessionid, iteration, aiprompt, markscheme, rationale, trainscore, holdoutscore, coachprompttokens, coachcompletiontokens, error, timecreated |
 | `tool_promptcoach_result` | id, iterationid, caseid, attempt, fraction, feedback, promptsent, modelused, judgescore, judgereason, latencyms, prompttokens, completiontokens, error, timecreated — unique (iterationid, caseid, attempt) |
@@ -93,13 +93,13 @@ Status: `draft` (cases being edited) → `generating` → `ready` (cases confirm
 
 ## Classes
 - `provider_finder`, `question_finder` (any AIText question; sample responses optional).
-- `local\forced_question` — student grading on a forced provider.
+- `local\forced_question` — target model grading on a forced provider.
 - `local\llm_client` — one-shot `generate_text` to a provider; returns text + tokens + latency;
   `generate_json()` extracts the first JSON object and retries once on parse failure.
 - `session_manager` — create/delete/cancel sessions, snapshot question + providers, cost estimate.
 - `case_generator` — coach prompt + parsing for generated/imported cases.
 - `case_manager` — add/edit/delete cases, train/holdout splits, confirm (draft → ready).
-- `evaluator` — run one iteration: student grading + judging, stores results.
+- `evaluator` — run one iteration: target model grading + judging, stores results.
 - `refiner` — coach rewrite prompt, validation.
 - `scorer` — pure maths above (unit tested).
 - `coach_loop` — orchestrates baseline + iterations, stopping rules, best iteration, resumable.
@@ -116,12 +116,12 @@ Status: `draft` (cases being edited) → `generating` → `ready` (cases confirm
 on all actions; apply also checks question edit capability on the question context.
 All LLM output and responses are untrusted: render with `s()` / `format_text` (cleaned); never
 execute or interpret it except via strict JSON parsing with type checks.
-Generated injection cases are data only — they are sent to the student as the response, which is
+Generated injection cases are data only — they are sent to the target model as the response, which is
 what we want to test.
 
 ## Verification
 1. `php admin/cli/upgrade.php --non-interactive` installs cleanly.
-2. Two provider instances (e.g. OpenAI gpt-4.x as coach, Ollama small model as student).
+2. Two provider instances (e.g. OpenAI gpt-4.x as coach, Ollama small model as target model).
 3. Create session, add a nonsense anchor, generate 10 cases, confirm. Cost estimate shown.
 4. `php admin/cli/adhoc_task.php --execute`; progress updates; baseline + iterations stored;
    best iteration chosen by holdout score.

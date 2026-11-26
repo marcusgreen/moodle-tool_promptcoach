@@ -87,7 +87,7 @@ class refiner {
     }
 
     /**
-     * The complete prompt the student received for one case, so the coach sees the AIText wrapper.
+     * The complete prompt the target model received for one case, so the coach sees the AIText wrapper.
      *
      * @param int $iterationid
      * @return string
@@ -108,7 +108,7 @@ class refiner {
     }
 
     /**
-     * Train cases with what was expected and what the student did, worst first.
+     * Train cases with what was expected and what the target model did, worst first.
      *
      * @param \stdClass $session
      * @param int $iterationid

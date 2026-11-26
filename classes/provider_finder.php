@@ -20,7 +20,7 @@ use core_ai\aiactions\generate_text;
 use core_ai\provider;
 
 /**
- * Finds core AI provider instances that can act as coach, student or judge.
+ * Finds core AI provider instances that can act as coach, target or judge.
  *
  * @package    tool_promptcoach
  * @copyright  2026 Marcus Green

@@ -30,7 +30,7 @@ trait fixtures {
     /**
      * Create two provider instances and an AIText question.
      *
-     * @return array [question, coachid, studentid]
+     * @return array [question, coachid, targetid]
      */
     private function setup_fixtures(): array {
         $course = $this->getDataGenerator()->create_course();
@@ -66,8 +66,8 @@ trait fixtures {
      */
     private function create_session(array $settings = []): \stdClass {
         global $DB;
-        [$question, $coachid, $studentid] = $this->setup_fixtures();
-        $id = session_manager::create('Test', $question->id, $coachid, $studentid, null, $settings);
+        [$question, $coachid, $targetid] = $this->setup_fixtures();
+        $id = session_manager::create('Test', $question->id, $coachid, $targetid, null, $settings);
         return $DB->get_record('tool_promptcoach_session', ['id' => $id], '*', MUST_EXIST);
     }
 
@@ -95,11 +95,11 @@ trait fixtures {
     }
 
     /**
-     * Make student grading return whatever the marker returns for the full AIText prompt.
+     * Make target model grading return whatever the marker returns for the full AIText prompt.
      *
      * @param \Closure $marker fn(string $prompt): string, normally AIText JSON {"feedback", "marks"}
      */
-    private function fake_student(\Closure $marker): void {
+    private function fake_target(\Closure $marker): void {
         evaluator::$questionfactory = function ($question, $provider) use ($marker) {
             $class = new class extends forced_question {
                 /** @var \Closure|null Produces the reply. */

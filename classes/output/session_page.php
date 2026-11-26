@@ -69,7 +69,7 @@ class session_page {
         $items = [
             get_string('question') => format_string($session->questionname),
             get_string('coach', 'tool_promptcoach') => $model($session->coachname, $session->coachmodel),
-            get_string('student', 'tool_promptcoach') => $model($session->studentname, $session->studentmodel),
+            get_string('targetmodel', 'tool_promptcoach') => $model($session->targetname, $session->targetmodel),
             get_string('status') => $status,
             get_string('cases', 'tool_promptcoach') => get_string('casecounts', 'tool_promptcoach', [
                 'total' => count($cases),

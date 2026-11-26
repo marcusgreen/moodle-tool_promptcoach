@@ -51,5 +51,22 @@ function xmldb_tool_promptcoach_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026112503, 'tool', 'promptcoach');
     }
 
+    if ($oldversion < 2026112600) {
+        // The "student" model is now the "target" model, so it is not confused with a learner.
+        $table = new xmldb_table('tool_promptcoach_session');
+        $renames = [
+            'studentproviderid' => new xmldb_field('studentproviderid', XMLDB_TYPE_INTEGER, '10', null, XMLDB_NOTNULL, null, null),
+            'studentname' => new xmldb_field('studentname', XMLDB_TYPE_CHAR, '255', null, XMLDB_NOTNULL, null, null),
+            'studentmodel' => new xmldb_field('studentmodel', XMLDB_TYPE_CHAR, '255', null, null, null, null),
+        ];
+        foreach ($renames as $oldname => $field) {
+            if ($dbman->field_exists($table, $field)) {
+                $dbman->rename_field($table, $field, str_replace('student', 'target', $oldname));
+            }
+        }
+
+        upgrade_plugin_savepoint(true, 2026112600, 'tool', 'promptcoach');
+    }
+
     return true;
 }

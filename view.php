@@ -167,7 +167,7 @@ $table->head = [
     get_string('response', 'tool_promptcoach'),
     get_string('split', 'tool_promptcoach'),
     get_string('expected', 'tool_promptcoach'),
-    get_string('studentresult', 'tool_promptcoach'),
+    get_string('targetresult', 'tool_promptcoach'),
     get_string('judgement', 'tool_promptcoach'),
     get_string('casescore', 'tool_promptcoach') . $OUTPUT->help_icon('casescore', 'tool_promptcoach', '', [
         'markweight' => format_float($weights[0] * 100, 0),

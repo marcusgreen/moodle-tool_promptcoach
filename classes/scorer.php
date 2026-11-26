@@ -17,7 +17,7 @@
 namespace tool_promptcoach;
 
 /**
- * Scores how closely the student's grading matches the expected mark and feedback.
+ * Scores how closely the target model's grading matches the expected mark and feedback.
  *
  * casescore = 1 - (wmark * markerror + (1 - wmark) * (1 - judge / 2)) - wsd * SD(fractions),
  * clamped to 0..1. A failed grading attempt counts as a score of 0 for that attempt.

@@ -103,7 +103,7 @@ class session_manager {
      * @param string $name
      * @param int $questionid AIText question id
      * @param int $coachid coach provider instance id
-     * @param int $studentid student provider instance id
+     * @param int $targetid target model provider instance id
      * @param int|null $judgeid optional judge provider instance id; null = the coach judges
      * @param array $settings see default_settings()
      * @return int session id
@@ -112,7 +112,7 @@ class session_manager {
         string $name,
         int $questionid,
         int $coachid,
-        int $studentid,
+        int $targetid,
         ?int $judgeid,
         array $settings
     ): int {
@@ -120,8 +120,8 @@ class session_manager {
         require_once($CFG->libdir . '/questionlib.php');
 
         $coach = provider_finder::get_provider($coachid);
-        $student = provider_finder::get_provider($studentid);
-        if (!$coach || !$student || ($judgeid && !provider_finder::get_provider($judgeid))) {
+        $target = provider_finder::get_provider($targetid);
+        if (!$coach || !$target || ($judgeid && !provider_finder::get_provider($judgeid))) {
             throw new moodle_exception('err_providerunavailable', 'tool_promptcoach');
         }
         $question = question_bank::load_question($questionid);
@@ -141,9 +141,9 @@ class session_manager {
             'coachproviderid' => $coach->id,
             'coachname' => \core_text::substr($coach->name, 0, 255),
             'coachmodel' => provider_finder::get_model($coach),
-            'studentproviderid' => $student->id,
-            'studentname' => \core_text::substr($student->name, 0, 255),
-            'studentmodel' => provider_finder::get_model($student),
+            'targetproviderid' => $target->id,
+            'targetname' => \core_text::substr($target->name, 0, 255),
+            'targetmodel' => provider_finder::get_model($target),
             'judgeproviderid' => $judgeid ?: null,
             'settings' => json_encode(self::clean_settings($settings)),
             'status' => self::STATUS_DRAFT,
@@ -166,59 +166,59 @@ class session_manager {
     /**
      * Whether changing to these models would discard the session's iterations.
      *
-     * Scores depend on the student and the judge, so iterations scored with other ones cannot be
+     * Scores depend on the target model and the judge, so iterations scored with other ones cannot be
      * compared with new ones. A coach-only change keeps them: the coach only writes the next rewrite.
      *
      * @param \stdClass $session
      * @param int $coachid new coach provider instance id
-     * @param int $studentid new student provider instance id
+     * @param int $targetid new target model provider instance id
      * @param int|null $judgeid new judge provider instance id; null = the coach judges
      * @return bool
      */
-    public static function models_change_resets(\stdClass $session, int $coachid, int $studentid, ?int $judgeid): bool {
+    public static function models_change_resets(\stdClass $session, int $coachid, int $targetid, ?int $judgeid): bool {
         global $DB;
         $oldjudge = (int) ($session->judgeproviderid ?: $session->coachproviderid);
         $newjudge = $judgeid ?: $coachid;
-        return ($studentid !== (int) $session->studentproviderid || $newjudge !== $oldjudge)
+        return ($targetid !== (int) $session->targetproviderid || $newjudge !== $oldjudge)
             && $DB->record_exists('tool_promptcoach_iteration', ['sessionid' => $session->id]);
     }
 
     /**
-     * Change the coach, student and judge of a session.
+     * Change the coach, target and judge of a session.
      *
-     * If the student or the judge changes, the iterations and their results are deleted and a
+     * If the target model or the judge changes, the iterations and their results are deleted and a
      * session with confirmed cases goes back to ready, so it is coached again from the original prompt.
      * Cases are kept.
      *
      * @param \stdClass $session
      * @param int $coachid coach provider instance id
-     * @param int $studentid student provider instance id
+     * @param int $targetid target model provider instance id
      * @param int|null $judgeid optional judge provider instance id; null = the coach judges
      * @return bool true if the iterations were discarded
      */
-    public static function change_models(\stdClass $session, int $coachid, int $studentid, ?int $judgeid): bool {
+    public static function change_models(\stdClass $session, int $coachid, int $targetid, ?int $judgeid): bool {
         global $DB, $USER;
         if (!self::models_changeable($session)) {
             throw new moodle_exception('err_modelsbusy', 'tool_promptcoach');
         }
-        if ($coachid === $studentid) {
+        if ($coachid === $targetid) {
             throw new moodle_exception('err_samemodel', 'tool_promptcoach');
         }
         $coach = provider_finder::get_provider($coachid);
-        $student = provider_finder::get_provider($studentid);
-        if (!$coach || !$student || ($judgeid && !provider_finder::get_provider($judgeid))) {
+        $target = provider_finder::get_provider($targetid);
+        if (!$coach || !$target || ($judgeid && !provider_finder::get_provider($judgeid))) {
             throw new moodle_exception('err_providerunavailable', 'tool_promptcoach');
         }
 
-        $reset = self::models_change_resets($session, $coachid, $studentid, $judgeid);
+        $reset = self::models_change_resets($session, $coachid, $targetid, $judgeid);
         $record = (object) [
             'id' => $session->id,
             'coachproviderid' => $coach->id,
             'coachname' => \core_text::substr($coach->name, 0, 255),
             'coachmodel' => provider_finder::get_model($coach),
-            'studentproviderid' => $student->id,
-            'studentname' => \core_text::substr($student->name, 0, 255),
-            'studentmodel' => provider_finder::get_model($student),
+            'targetproviderid' => $target->id,
+            'targetname' => \core_text::substr($target->name, 0, 255),
+            'targetmodel' => provider_finder::get_model($target),
             'judgeproviderid' => $judgeid ?: null,
             'usermodified' => $USER->id,
             'timemodified' => time(),
@@ -245,7 +245,7 @@ class session_manager {
     /**
      * Estimated LLM calls for the whole loop: baseline plus every iteration.
      *
-     * Each case attempt costs one student call and one judge call; each iteration after the
+     * Each case attempt costs one target model call and one judge call; each iteration after the
      * baseline adds one coach call for the rewrite.
      *
      * @param int $cases number of cases

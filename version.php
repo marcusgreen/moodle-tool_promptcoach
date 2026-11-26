@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $plugin->component = 'tool_promptcoach';
-$plugin->version = 2026112503;
+$plugin->version = 2026112600;
 $plugin->requires = 2025041400; // Moodle 5.0.
 $plugin->release = '0.1.0';
 $plugin->maturity = MATURITY_ALPHA;

@@ -81,8 +81,8 @@ class coach_loop {
         $session->status = session_manager::STATUS_RUNNING;
         $settings = session_manager::get_settings($session);
 
-        $student = provider_finder::get_provider((int) $session->studentproviderid);
-        if (!$student) {
+        $target = provider_finder::get_provider((int) $session->targetproviderid);
+        if (!$target) {
             throw new moodle_exception('err_providerunavailable', 'tool_promptcoach');
         }
         $judge = session_manager::judge_client($session);
@@ -110,7 +110,7 @@ class coach_loop {
         while (true) {
             $latest = end($iterations);
             if ($latest->trainscore === null && $latest->error === null) {
-                if (!evaluator::evaluate($session, $latest, $student, $judge, $oncall)) {
+                if (!evaluator::evaluate($session, $latest, $target, $judge, $oncall)) {
                     return;
                 }
                 $iterations[$latest->id] = $latest = $DB->get_record('tool_promptcoach_iteration', ['id' => $latest->id]);

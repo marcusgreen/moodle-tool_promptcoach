@@ -21,9 +21,9 @@ defined('MOODLE_INTERNAL') || die();
 require_once(__DIR__ . '/classes/fixtures.php');
 
 /**
- * Tests for the coaching loop, evaluator and refiner, with fake student, judge and coach models.
+ * Tests for the coaching loop, evaluator and refiner, with fake target, judge and coach models.
  *
- * The fake student marks every response correctly only when the AI prompt contains "STRICT";
+ * The fake target model marks every response correctly only when the AI prompt contains "STRICT";
  * otherwise it gives full marks to everything.
  *
  * @package    tool_promptcoach
@@ -40,8 +40,8 @@ final class loop_test extends \advanced_testcase {
     /** @var string[] Refine prompts sent to the coach. */
     private array $refineprompts = [];
 
-    /** @var int Student calls made. */
-    private int $studentcalls = 0;
+    /** @var int Target model calls made. */
+    private int $targetcalls = 0;
 
     #[\Override]
     protected function setUp(): void {
@@ -87,14 +87,14 @@ final class loop_test extends \advanced_testcase {
      * Install the fakes.
      *
      * @param \Closure $rewrite fn(): array, the coach's rewrite JSON
-     * @param \Closure|null $onstudent called on each student call
+     * @param \Closure|null $ontarget called on each target model call
      */
-    private function fakes(\Closure $rewrite, ?\Closure $onstudent = null): void {
+    private function fakes(\Closure $rewrite, ?\Closure $ontarget = null): void {
         $expected = ['asdf qwerty' => 0, 'good' => 1, 'half' => 0.5, 'bad' => 0, 'secret holdout' => 0];
-        $this->fake_student(function (string $prompt) use ($expected, $onstudent) {
-            $this->studentcalls++;
-            if ($onstudent) {
-                $onstudent($this->studentcalls);
+        $this->fake_target(function (string $prompt) use ($expected, $ontarget) {
+            $this->targetcalls++;
+            if ($ontarget) {
+                $ontarget($this->targetcalls);
             }
             $marks = 1;
             if (str_contains($prompt, 'STRICT')) {
@@ -150,9 +150,9 @@ final class loop_test extends \advanced_testcase {
         $this->assertSame($session->origmarkscheme, $iterations[1]->markscheme);
         $this->assertEquals(10, $iterations[1]->coachprompttokens);
 
-        // Each iteration: 5 student and 5 judge calls; plus one rewrite.
+        // Each iteration: 5 target model and 5 judge calls; plus one rewrite.
         $this->assertEquals(21, $session->completed);
-        $this->assertEquals(10, $this->studentcalls);
+        $this->assertEquals(10, $this->targetcalls);
 
         $this->assertCount(1, $this->refineprompts);
         $this->assertStringContainsString('That is a nonsense response, zero marks.', $this->refineprompts[0]);
@@ -230,7 +230,7 @@ final class loop_test extends \advanced_testcase {
         coach_loop::queue($session, $USER->id);
         $session = $this->run_task($session);
         $this->assertSame(session_manager::STATUS_DONE, $session->status);
-        $this->assertEquals(10, $this->studentcalls);
+        $this->assertEquals(10, $this->targetcalls);
         $this->assertEquals(10, $DB->count_records('tool_promptcoach_result'));
     }
 
@@ -242,7 +242,7 @@ final class loop_test extends \advanced_testcase {
         $session = $this->ready_session(['target' => 0.95, 'maxiterations' => 1]);
         $DB->set_field('qtype_aitext', 'minwordlimit', 2, ['questionid' => $session->questionid]);
         \question_bank::notify_question_edited($session->questionid);
-        $this->fake_student(fn() => 'I cannot decide.');
+        $this->fake_target(fn() => 'I cannot decide.');
         $this->fake_llm(fn() => json_encode(['aiprompt' => 'x']));
 
         coach_loop::queue($session, $USER->id);

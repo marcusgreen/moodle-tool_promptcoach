@@ -24,7 +24,7 @@ global $CFG;
 require_once($CFG->libdir . '/formslib.php');
 
 /**
- * Change the coach, student and judge models of an existing session.
+ * Change the coach, target and judge models of an existing session.
  *
  * Custom data: session (the session record), hasiterations (bool).
  *
@@ -34,7 +34,7 @@ require_once($CFG->libdir . '/formslib.php');
  */
 class models_form extends \moodleform {
     /**
-     * Add the coach, student and judge selects to a form.
+     * Add the coach, target and judge selects to a form.
      *
      * @param \MoodleQuickForm $mform
      */
@@ -42,10 +42,10 @@ class models_form extends \moodleform {
         $providers = array_map(fn($p) => provider_finder::get_label($p), provider_finder::get_providers());
         $mform->addElement('select', 'coachid', get_string('coach', 'tool_promptcoach'), $providers);
         $mform->addHelpButton('coachid', 'coach', 'tool_promptcoach');
-        $mform->addElement('select', 'studentid', get_string('student', 'tool_promptcoach'), $providers);
-        $mform->addHelpButton('studentid', 'student', 'tool_promptcoach');
+        $mform->addElement('select', 'targetid', get_string('targetmodel', 'tool_promptcoach'), $providers);
+        $mform->addHelpButton('targetid', 'targetmodel', 'tool_promptcoach');
         if (count($providers) > 1) {
-            $mform->setDefault('studentid', array_keys($providers)[1]);
+            $mform->setDefault('targetid', array_keys($providers)[1]);
         }
         $mform->addElement(
             'select',
@@ -57,14 +57,14 @@ class models_form extends \moodleform {
     }
 
     /**
-     * Validate the model selects: the student must differ from the coach.
+     * Validate the model selects: the target model must differ from the coach.
      *
      * @param array $data
      * @return array errors
      */
     public static function validate_models(array $data): array {
-        if ((int) $data['coachid'] === (int) $data['studentid']) {
-            return ['studentid' => get_string('err_samemodel', 'tool_promptcoach')];
+        if ((int) $data['coachid'] === (int) $data['targetid']) {
+            return ['targetid' => get_string('err_samemodel', 'tool_promptcoach')];
         }
         return [];
     }
@@ -90,7 +90,7 @@ class models_form extends \moodleform {
         self::add_model_fields($mform);
         $this->set_data([
             'coachid' => $session->coachproviderid,
-            'studentid' => $session->studentproviderid,
+            'targetid' => $session->targetproviderid,
             'judgeid' => (int) $session->judgeproviderid,
         ]);
 
@@ -98,7 +98,7 @@ class models_form extends \moodleform {
     }
 
     /**
-     * Validation: different coach and student.
+     * Validation: different coach and target.
      *
      * @param array $data
      * @param array $files

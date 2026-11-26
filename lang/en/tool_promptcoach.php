@@ -39,12 +39,12 @@ $string['cases'] = 'Cases';
 $string['casesaved'] = 'Case saved.';
 $string['casesconfirmed'] = 'Cases confirmed.';
 $string['casescore'] = 'Case score';
-$string['casescore_help'] = 'How closely the student model\'s marking of this case matches the expected mark and feedback, from 0 (no match) to 1 (perfect match).
+$string['casescore_help'] = 'How closely the target model\'s marking of this case matches the expected mark and feedback, from 0 (no match) to 1 (perfect match).
 
 For each attempt:
 
-* Mark accuracy ({$a->markweight}% of the score): 1 minus the difference between the student\'s mark and the expected mark, as a fraction of the maximum mark.
-* Feedback match ({$a->feedbackweight}% of the score): the judge\'s verdict on the student\'s feedback. Same judgement and key points = 1, partly matches = 0.5, contradicts = 0.
+* Mark accuracy ({$a->markweight}% of the score): 1 minus the difference between the target model\'s mark and the expected mark, as a fraction of the maximum mark.
+* Feedback match ({$a->feedbackweight}% of the score): the judge\'s verdict on the target model\'s feedback. Same judgement and key points = 1, partly matches = 0.5, contradicts = 0.
 
 The attempts are averaged. With repeats, inconsistent marks are penalised: {$a->sdweight} × the standard deviation of the marks (as fractions) is subtracted. An attempt that failed counts as 0. The result is limited to 0..1.
 
@@ -61,9 +61,9 @@ $string['category_partial'] = 'Partial';
 $string['category_short'] = 'Short';
 $string['categorylabel'] = '{$a->bank}: {$a->name} ({$a->count})';
 $string['changemodels'] = 'Change models';
-$string['changemodels_warning'] = 'This session has already been coached. Changing the student model, or the judge (including the coach when it is also the judge), deletes all iterations and their results, because scores from different models cannot be compared. The cases are kept. Changing only the coach keeps the iterations.';
+$string['changemodels_warning'] = 'This session has already been coached. Changing the target model, or the judge (including the coach when it is also the judge), deletes all iterations and their results, because scores from different models cannot be compared. The cases are kept. Changing only the coach keeps the iterations.';
 $string['coach'] = 'Coach model';
-$string['coach_help'] = 'The frontier model. It writes test responses with the marks and feedback it expects, judges the student model\'s feedback, and rewrites the prompt.';
+$string['coach_help'] = 'The frontier model. It writes test responses with the marks and feedback it expects, judges the target model\'s feedback, and rewrites the prompt.';
 $string['coachingqueued'] = 'Coaching has been queued. This page updates as it runs.';
 $string['coachtokens'] = 'Coach tokens (in / out)';
 $string['confirmcases'] = 'Confirm cases';
@@ -79,7 +79,7 @@ $string['err_emptycase'] = 'A case needs a response.';
 $string['err_markrange'] = 'The mark must be between 0 and {$a}.';
 $string['err_modelsbusy'] = 'The models cannot be changed while cases are being generated or coaching is queued or running.';
 $string['err_nocases'] = 'Add at least one case.';
-$string['err_nomarks'] = 'The student model\'s reply contained no mark.';
+$string['err_nomarks'] = 'The target model\'s reply contained no mark.';
 $string['err_noprocessor'] = 'Provider "{$a}" has no generate_text processor.';
 $string['err_notaitext'] = 'Question {$a} is not an AIText question.';
 $string['err_notdraft'] = 'The cases of this session cannot be changed now.';
@@ -92,7 +92,7 @@ $string['err_providerunavailable'] = 'An AI provider instance chosen for this se
 $string['err_rewriteempty'] = 'The coach returned an empty prompt.';
 $string['err_rewritelostresponse'] = 'The coach removed the {{response}} placeholder from an expert mode prompt.';
 $string['err_rewritetoolong'] = 'The coach returned a prompt longer than the maximum prompt length.';
-$string['err_samemodel'] = 'The student must be a different provider instance from the coach.';
+$string['err_samemodel'] = 'The target model must be a different provider instance from the coach.';
 $string['err_target'] = 'The target must be more than 0 and at most 1.';
 $string['err_toomanycalls'] = 'The estimated number of AI calls is above the limit of {$a->max}. Remove cases, or lower the repeats or maximum iterations.';
 $string['estimatedcalls'] = 'Estimated AI calls';
@@ -101,7 +101,7 @@ Marks: {$a->marks}
 Feedback: {$a->feedback}';
 $string['expected'] = 'Expected';
 $string['expectedfeedback'] = 'Expected feedback';
-$string['expectedfeedback_help'] = 'The feedback a good marker would give. The student model\'s feedback is judged on whether it makes the same judgement and key points, not on exact wording.';
+$string['expectedfeedback_help'] = 'The feedback a good marker would give. The target model\'s feedback is judged on whether it makes the same judgement and key points, not on exact wording.';
 $string['expectedmark'] = 'Expected mark (out of {$a})';
 $string['expectedmarkshort'] = 'Expected mark';
 $string['generate'] = 'Ask the coach';
@@ -182,7 +182,7 @@ $string['iterationdetail'] = 'Iteration {$a}';
 $string['iterations'] = 'Iterations';
 $string['jsonreminder'] = 'Reply with a single JSON object only, with no other text.';
 $string['judge'] = 'Feedback judge';
-$string['judge_help'] = 'The model that decides whether the student model\'s feedback matches the expected feedback. Using a model other than the coach reduces the chance of the coach favouring its own wording.';
+$string['judge_help'] = 'The model that decides whether the target model\'s feedback matches the expected feedback. Using a model other than the coach reduces the chance of the coach favouring its own wording.';
 $string['judgefailed'] = 'The judge could not decide: {$a}';
 $string['judgement'] = 'Feedback judgement';
 $string['judgeprompt'] = 'You are checking an automated marker against an expert examiner.
@@ -226,7 +226,7 @@ $string['modelunknown'] = 'default model';
 $string['newsession'] = 'New coaching session';
 $string['nocases'] = 'There are no cases yet. Add an anchor case or ask the coach to generate some.';
 $string['noiterations'] = 'Coaching has not started yet.';
-$string['noproviders'] = 'Prompt coaching needs at least two enabled AI provider instances that can generate text: one for the coach and one for the student. <a href="{$a}">Configure AI providers</a>.';
+$string['noproviders'] = 'Prompt coaching needs at least two enabled AI provider instances that can generate text: one for the coach and one for the target model. <a href="{$a}">Configure AI providers</a>.';
 $string['noquestionsonsite'] = 'There are no AIText questions in any question bank.';
 $string['nosessions'] = 'There are no coaching sessions yet.';
 $string['originalprompt'] = 'Original prompt';
@@ -297,13 +297,13 @@ Reply with a single JSON object and nothing else:
 {"aiprompt": "...", "markscheme": "...", "rationale": "one or two sentences on what you changed and why"}';
 $string['reopencases'] = 'Edit cases again';
 $string['repeats'] = 'Repeats';
-$string['repeats_help'] = 'How many times the student model marks each case per iteration. More repeats show how consistent the model is, at a higher cost.';
+$string['repeats_help'] = 'How many times the target model marks each case per iteration. More repeats show how consistent the model is, at a higher cost.';
 $string['response'] = 'Response';
 $string['response_help'] = 'The student response to be marked.';
 $string['resumecoaching'] = 'Resume coaching';
 $string['rewritefailed'] = 'Rewrite failed: {$a}';
 $string['sdweight'] = 'Consistency penalty';
-$string['sdweight_desc'] = 'Subtracted from a case score for each unit of standard deviation of the student\'s marks across repeats.';
+$string['sdweight_desc'] = 'Subtracted from a case score for each unit of standard deviation of the target model\'s marks across repeats.';
 $string['sessioncancelled'] = 'Session cancelled.';
 $string['sessiondeleted'] = 'Session deleted.';
 $string['sessionname'] = 'Session';
@@ -339,11 +339,11 @@ $string['stop_failed'] = 'Stopped: nothing could be scored';
 $string['stop_maxiterations'] = 'Stopped at maximum iterations';
 $string['stop_patience'] = 'Stopped: no further improvement';
 $string['stop_target'] = 'Target score reached';
-$string['student'] = 'Student model';
-$string['student_help'] = 'The small model the prompt is being tuned for. It marks each case exactly as AIText would.';
-$string['studentresult'] = 'Student model';
 $string['target'] = 'Target score';
 $string['target_help'] = 'Stop when the score reaches this value (0 to 1). A score of 1 means every mark and every piece of feedback matched.';
+$string['targetmodel'] = 'Target model';
+$string['targetmodel_help'] = 'The smaller AI model the prompt is being tuned for. It marks each case exactly as AIText would.';
+$string['targetresult'] = 'Target model';
 $string['taskfailed'] = 'The session stopped: {$a} Fix the problem, then resume. Work already done is kept.';
 $string['taskgeneratecases'] = 'Generate prompt coach test cases';
 $string['taskruncoaching'] = 'Run prompt coaching session';

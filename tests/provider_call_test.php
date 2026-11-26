@@ -167,7 +167,7 @@ final class provider_call_test extends \advanced_testcase {
     }
 
     /**
-     * A fatal student error stops the loop with the reason, storing nothing for the failed call;
+     * A fatal target model error stops the loop with the reason, storing nothing for the failed call;
      * a non-fatal one is stored against the case. After the provider is fixed the session resumes.
      */
     public function test_loop_stops_and_resumes(): void {
