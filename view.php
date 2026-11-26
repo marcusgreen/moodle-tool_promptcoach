@@ -119,7 +119,7 @@ foreach ($iterations as $iteration) {
     if ($iteration->id == $session->bestiterationid) {
         $label .= ' ' . html_writer::span(get_string('best', 'tool_promptcoach'), 'badge bg-success text-bg-success');
     }
-    $rationale = $iteration->iteration == 0 ? get_string('refine_original', 'tool_promptcoach') : s((string) $iteration->rationale);
+    $rationale = $iteration->iteration == 0 ? get_string('originalprompt', 'tool_promptcoach') : s((string) $iteration->rationale);
     if ($iteration->error !== null) {
         $rationale = html_writer::span(get_string('rewritefailed', 'tool_promptcoach', s($iteration->error)), 'text-danger');
     }
