@@ -14,7 +14,8 @@ expects.
    reached or the iteration limit is reached.
 4. The best prompt (by holdout score) can be saved as a new version of the question.
 
-Status: **alpha**. See [PLAN.md](PLAN.md) for the design and milestones.
+Status: **alpha**. See the [user guide](docs/userdocs.md) for how to use it, and
+[PLAN.md](PLAN.md) for the design and milestones.
 
 ## Working with a session
 The session list (**Coaching sessions**) links to each session; every session page has a
