@@ -1,0 +1,13 @@
+{
+  "private": true,
+  "description": "Records the tool_promptcoach demonstration video.",
+  "scripts": {
+    "demo": "node demo.js && node freeze.js promptcoach-demo.webm && ffmpeg -loglevel error -y -i promptcoach-demo.webm -filter_complex \"$(cat freeze.txt)\" -map \"[out]\" -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart promptcoach-demo.mp4",
+    "demo:de": "DEMO_LANG=de node demo.js && node freeze.js promptcoach-demo_de.webm && ffmpeg -loglevel error -y -i promptcoach-demo_de.webm -filter_complex \"$(cat freeze_de.txt)\" -map \"[out]\" -c:v libx264 -pix_fmt yuv420p -crf 20 -movflags +faststart promptcoach-demo_de.mp4",
+    "resolve": "ffmpeg -loglevel error -y -i promptcoach-demo.webm -filter_complex \"$(cat freeze.txt)\" -map \"[out]\" -c:v dnxhd -profile:v dnxhr_lb -pix_fmt yuv422p promptcoach-demo-resolve.mov",
+    "resolve:de": "ffmpeg -loglevel error -y -i promptcoach-demo_de.webm -filter_complex \"$(cat freeze_de.txt)\" -map \"[out]\" -c:v dnxhd -profile:v dnxhr_lb -pix_fmt yuv422p promptcoach-demo-resolve_de.mov"
+  },
+  "dependencies": {
+    "playwright": "^1.62.1"
+  }
+}

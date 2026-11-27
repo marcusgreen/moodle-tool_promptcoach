@@ -26,7 +26,10 @@ require_once($CFG->libdir . '/formslib.php');
 /**
  * Pick the question, the coach, target and judge models, and the loop settings for a new session.
  *
- * Custom data: courseid, categoryid, questions (from question_finder::get_questions()).
+ * Custom data: courseid, categoryid, questions (from question_finder::get_questions()),
+ * fixedquestion (bool, one question opened from the question bank), choosemodels (bool) and
+ * defaultmodels (session_manager::default_models(), shown when models cannot be chosen) and
+ * aimanager (bool, local_ai_manager purposes are used instead of models).
  *
  * @package    tool_promptcoach
  * @copyright  2026 Marcus Green
@@ -38,8 +41,6 @@ class setup_form extends \moodleform {
      */
     protected function definition(): void {
         $mform = $this->_form;
-        $defaults = session_manager::default_settings();
-
         $mform->addElement('hidden', 'courseid', $this->_customdata['courseid']);
         $mform->setType('courseid', PARAM_INT);
         $mform->addElement('hidden', 'categoryid', $this->_customdata['categoryid']);
@@ -51,6 +52,96 @@ class setup_form extends \moodleform {
         $mform->addRule('name', get_string('maximumchars', '', 255), 'maxlength', 255, 'client');
         $mform->setDefault('name', get_string('defaultsessionname', 'tool_promptcoach', userdate(time())));
 
+        if (!empty($this->_customdata['fixedquestion'])) {
+            $question = reset($this->_customdata['questions']);
+            $mform->addElement('hidden', 'questionid', $question->id);
+            $mform->setType('questionid', PARAM_INT);
+            $label = get_string('questionlabel', 'tool_promptcoach', [
+                'name' => format_string($question->name),
+                'count' => $question->samplecount,
+            ]);
+            $mform->addElement('static', 'questionname', get_string('question'), $label);
+            $mform->setDefault('name', get_string('defaultsessionname', 'tool_promptcoach', $question->name));
+        } else {
+            $this->add_question_select($mform);
+        }
+
+        $mform->addElement('header', 'modelshdr', get_string('models', 'tool_promptcoach'));
+        $mform->setExpanded('modelshdr');
+        if (!empty($this->_customdata['aimanager'])) {
+            models_form::add_ai_manager_purposes($mform);
+        } else if (!empty($this->_customdata['choosemodels'])) {
+            models_form::add_model_fields($mform);
+        } else {
+            models_form::add_default_models($mform, $this->_customdata['defaultmodels']);
+        }
+
+        $mform->addElement('header', 'settingshdr', get_string('loopsettings', 'tool_promptcoach'));
+        $mform->setExpanded('settingshdr', false);
+        self::add_loop_settings($mform, session_manager::default_settings(), true);
+
+        $this->add_action_buttons(true, get_string('createsession', 'tool_promptcoach'));
+    }
+
+    /**
+     * Add the coaching loop settings fields.
+     *
+     * @param \MoodleQuickForm $mform
+     * @param array $settings values to show, from session_manager::clean_settings()
+     * @param bool $cases whether to include the settings used for case generation (holdout and case count)
+     */
+    public static function add_loop_settings(\MoodleQuickForm $mform, array $settings, bool $cases): void {
+        $range = fn(int $from, int $to, int $step = 1) => array_combine(range($from, $to, $step), range($from, $to, $step));
+
+        $mform->addElement(
+            'select',
+            'maxiterations',
+            get_string('maxiterations', 'tool_promptcoach'),
+            $range(1, session_manager::MAX_ITERATIONS)
+        );
+        $mform->setDefault('maxiterations', $settings['maxiterations']);
+        $mform->addElement('text', 'target', get_string('target', 'tool_promptcoach'), ['size' => 5]);
+        $mform->setType('target', PARAM_FLOAT);
+        $mform->setDefault('target', $settings['target']);
+        $mform->addHelpButton('target', 'target', 'tool_promptcoach');
+        $mform->addElement('select', 'patience', get_string('patience', 'tool_promptcoach'), $range(1, 5));
+        $mform->setDefault('patience', $settings['patience']);
+        $mform->addHelpButton('patience', 'patience', 'tool_promptcoach');
+        $mform->addElement('select', 'repeats', get_string('repeats', 'tool_promptcoach'), $range(1, session_manager::MAX_REPEATS));
+        $mform->setDefault('repeats', $settings['repeats']);
+        $mform->addHelpButton('repeats', 'repeats', 'tool_promptcoach');
+        if ($cases) {
+            $mform->addElement('select', 'holdout', get_string('holdout', 'tool_promptcoach'), $range(0, 50, 5));
+            $mform->setDefault('holdout', $settings['holdout']);
+            $mform->addHelpButton('holdout', 'holdout', 'tool_promptcoach');
+            $mform->addElement('select', 'casecount', get_string('casecount', 'tool_promptcoach'), $range(0, 30, 5));
+            $mform->setDefault('casecount', $settings['casecount']);
+            $mform->addHelpButton('casecount', 'casecount', 'tool_promptcoach');
+        }
+        $mform->addElement('advcheckbox', 'editmarkscheme', get_string('editmarkscheme', 'tool_promptcoach'));
+        $mform->setDefault('editmarkscheme', $settings['editmarkscheme']);
+        $mform->addHelpButton('editmarkscheme', 'editmarkscheme', 'tool_promptcoach');
+    }
+
+    /**
+     * Validate the target score.
+     *
+     * @param array $data
+     * @return array errors
+     */
+    public static function validate_target(array $data): array {
+        if ((float) $data['target'] <= 0 || (float) $data['target'] > 1) {
+            return ['target' => get_string('err_target', 'tool_promptcoach')];
+        }
+        return [];
+    }
+
+    /**
+     * Select of the questions in the chosen category.
+     *
+     * @param \MoodleQuickForm $mform
+     */
+    private function add_question_select(\MoodleQuickForm $mform): void {
         $questions = [];
         foreach ($this->_customdata['questions'] as $question) {
             $questions[$question->id] = get_string('questionlabel', 'tool_promptcoach', [
@@ -60,43 +151,6 @@ class setup_form extends \moodleform {
         }
         $mform->addElement('select', 'questionid', get_string('question'), $questions);
         $mform->addRule('questionid', null, 'required', null, 'client');
-
-        $mform->addElement('header', 'modelshdr', get_string('models', 'tool_promptcoach'));
-        $mform->setExpanded('modelshdr');
-        models_form::add_model_fields($mform);
-
-        $mform->addElement('header', 'settingshdr', get_string('loopsettings', 'tool_promptcoach'));
-        $mform->setExpanded('settingshdr', false);
-        $range = fn(int $from, int $to, int $step = 1) => array_combine(range($from, $to, $step), range($from, $to, $step));
-
-        $mform->addElement(
-            'select',
-            'maxiterations',
-            get_string('maxiterations', 'tool_promptcoach'),
-            $range(1, session_manager::MAX_ITERATIONS)
-        );
-        $mform->setDefault('maxiterations', $defaults['maxiterations']);
-        $mform->addElement('text', 'target', get_string('target', 'tool_promptcoach'), ['size' => 5]);
-        $mform->setType('target', PARAM_FLOAT);
-        $mform->setDefault('target', $defaults['target']);
-        $mform->addHelpButton('target', 'target', 'tool_promptcoach');
-        $mform->addElement('select', 'patience', get_string('patience', 'tool_promptcoach'), $range(1, 5));
-        $mform->setDefault('patience', $defaults['patience']);
-        $mform->addHelpButton('patience', 'patience', 'tool_promptcoach');
-        $mform->addElement('select', 'repeats', get_string('repeats', 'tool_promptcoach'), $range(1, session_manager::MAX_REPEATS));
-        $mform->setDefault('repeats', $defaults['repeats']);
-        $mform->addHelpButton('repeats', 'repeats', 'tool_promptcoach');
-        $mform->addElement('select', 'holdout', get_string('holdout', 'tool_promptcoach'), $range(0, 50, 5));
-        $mform->setDefault('holdout', $defaults['holdout']);
-        $mform->addHelpButton('holdout', 'holdout', 'tool_promptcoach');
-        $mform->addElement('select', 'casecount', get_string('casecount', 'tool_promptcoach'), $range(0, 30, 5));
-        $mform->setDefault('casecount', $defaults['casecount']);
-        $mform->addHelpButton('casecount', 'casecount', 'tool_promptcoach');
-        $mform->addElement('advcheckbox', 'editmarkscheme', get_string('editmarkscheme', 'tool_promptcoach'));
-        $mform->setDefault('editmarkscheme', $defaults['editmarkscheme']);
-        $mform->addHelpButton('editmarkscheme', 'editmarkscheme', 'tool_promptcoach');
-
-        $this->add_action_buttons(true, get_string('createsession', 'tool_promptcoach'));
     }
 
     /**
@@ -111,10 +165,10 @@ class setup_form extends \moodleform {
         if (!isset($this->_customdata['questions'][(int) $data['questionid']])) {
             $errors['questionid'] = get_string('required');
         }
-        $errors += models_form::validate_models($data);
-        if ((float) $data['target'] <= 0 || (float) $data['target'] > 1) {
-            $errors['target'] = get_string('err_target', 'tool_promptcoach');
+        if (!empty($this->_customdata['choosemodels'])) {
+            $errors += models_form::validate_models($data);
         }
+        $errors += self::validate_target($data);
         return $errors;
     }
 }

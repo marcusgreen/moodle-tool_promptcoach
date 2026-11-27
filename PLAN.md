@@ -21,8 +21,14 @@ or a budget is reached. The best prompt can then be saved as a new question vers
 - **Models** = core AI provider instances supporting `generate_text`
   (`\core_ai\manager::get_provider_instances()`), same as tool_modelcompare.
 - **Forcing the provider**: `local\forced_question` subclasses `qtype_aitext_question` and
-  overrides `perform_request()` (copied from tool_modelcompare, own namespace, no cross-plugin
-  dependency). Coach calls go through `local\llm_client`, which uses the same processor resolution.
+  overrides `perform_request()`. With core AI it calls the provider's processor directly through
+  `local\provider_call` (retries 429/5xx, keeps the HTTP status in `provider_exception`); with
+  `local_ai_manager` it goes through `local\ai_manager_call` by purpose. Coach and judge calls go
+  through `local\llm_client`, which uses the same routes. `backend` picks the route per session.
+- **System instruction**: `forced_question` calls `qtype_aitext\ai_system_instruction::apply()`
+  on each action, as real AIText grading does. With `aiprovider_genericopenai` and its
+  "Allow plugins to override the system instruction" setting on, AIText's own system instruction
+  (or none, if empty) replaces the provider's.
 - **Target model grading** goes through `grade_response()` on a clone of the question with the candidate
   `aiprompt`/`markscheme` set, so the real AIText template, role prompt, JSON prompt and
   mark parsing are used. `lastaiprompt` is stored as `promptsent`.
@@ -62,9 +68,24 @@ or a budget is reached. The best prompt can then be saved as a new question vers
    - Validate (non-empty, length ≤ `maxpromptlength`, `{{response}}` kept in expert mode).
    - Target model re-grades all cases (train + holdout); judge scores; iteration scores stored.
    - Best iteration = highest holdout score (train score as tiebreak). **Best, not last.**
-5. **Results** (`view.php`): score per iteration (train vs holdout) chart, prompt diff vs
-   original, per-case table (expected vs actual mark, feedback, judge score), token totals per role.
-6. **Apply** (`apply.php`): show diff, confirm, save as new question version.
+   - Stop when the best iteration's train **and** holdout scores both reach the target (train only
+     if there are no holdout cases), so a perfect score on a few holdout cases does not end
+     coaching early; or after `patience` iterations without a new best; or at `maxiterations`.
+5. **Results** (`view.php`): score per iteration (train vs holdout), prompt diff vs original,
+   per-case table (expected vs actual mark, feedback, judge score, case score) with a summary row
+   per split (average mark difference, attempts with the expected mark, average judge score, split
+   score). Marks are shown to 2 decimal places.
+6. **Apply** (`view.php?action=apply`): confirm, save as new question version. Not offered for
+   an iteration identical to the original prompt and mark scheme.
+7. **Afterwards**:
+   - *Edit settings* (`edit.php`): name and loop settings. Holdout % and case count only while
+     draft. Changing `repeats` deletes the iterations (scores not comparable). A `done` session
+     whose new settings let the loop continue (`coach_loop::stop_reason()` returns null) goes back
+     to `ready` and can be resumed.
+   - *Change models* (`models.php`): changing the target or judge deletes the iterations; the coach
+     alone keeps them.
+   - *Run again* (`view.php?action=rerun`, `done` only): `session_manager::reset()` deletes the
+     iterations and results, keeps cases, settings and models, then queues the loop.
 
 ## Score
 ```
@@ -78,25 +99,31 @@ Defaults: `w_mark` 0.7, `w_sd` 0.5 (admin settings). Errors count as casescore 0
 
 ## Cost guard
 Calls per iteration ≈ cases × repeats × 2 (target model + judge) + 1 (refine). Estimated total
-(generation + baseline + max iterations) shown before start; rejected above `maxcalls`.
+(baseline + max iterations, `session_manager::estimate_calls()`) shown before start; a session
+above `maxcalls` cannot be confirmed, started, resumed or run again. The session and cases pages
+show the estimate with links to edit the settings, the cases and (site admins) the limit, and the
+start buttons are disabled. Run again checks the limit before deleting anything.
 
 ## DB
 | Table | Fields |
 |---|---|
-| `tool_promptcoach_session` | id, name, questionid, questionname, contextid, origaiprompt, origmarkscheme, defaultmark, coachproviderid, coachname, coachmodel, targetproviderid, targetname, targetmodel, judgeproviderid, settings (JSON), status, stage, total, completed, bestiterationid, appliedquestionid, usermodified, timecreated, timemodified |
+| `tool_promptcoach_session` | id, name, questionid, questionname, contextid, origaiprompt, origmarkscheme, defaultmark, coachproviderid, coachname, coachmodel, targetproviderid, targetname, targetmodel, judgeproviderid, backend, coachpurpose, targetpurpose, judgepurpose, settings (JSON), status, stage, total, completed, lasterror, bestiterationid, appliedquestionid, usermodified, timecreated, timemodified |
 | `tool_promptcoach_case` | id, sessionid, source (anchor/imported/generated), category, response, expectedfraction, expectedfeedback, expectationby (human/coach), split (train/holdout), locked, sortorder, timecreated |
 | `tool_promptcoach_iteration` | id, sessionid, iteration, aiprompt, markscheme, rationale, trainscore, holdoutscore, coachprompttokens, coachcompletiontokens, error, timecreated |
-| `tool_promptcoach_result` | id, iterationid, caseid, attempt, fraction, feedback, promptsent, modelused, judgescore, judgereason, latencyms, prompttokens, completiontokens, error, timecreated — unique (iterationid, caseid, attempt) |
+| `tool_promptcoach_result` | id, iterationid, caseid, attempt, fraction, feedback, promptsent, modelused, judgescore, judgereason, latencyms, prompttokens, completiontokens, error, skipped, timecreated — unique (iterationid, caseid, attempt) |
 
 Status: `draft` (cases being edited) → `generating` → `ready` (cases confirmed) → `queued` →
-`running` → `done` / `failed` / `cancelled`.
+`running` → `done` / `failed` / `cancelled`. `failed` and `cancelled` can be resumed. `done` goes
+back to `ready` through Run again, a target or judge change, a repeats change, or a settings change
+that lets the loop continue.
 
 ## Classes
 - `provider_finder`, `question_finder` (any AIText question; sample responses optional).
 - `local\forced_question` — target model grading on a forced provider.
 - `local\llm_client` — one-shot `generate_text` to a provider; returns text + tokens + latency;
   `generate_json()` extracts the first JSON object and retries once on parse failure.
-- `session_manager` — create/delete/cancel sessions, snapshot question + providers, cost estimate.
+- `session_manager` — create/delete/cancel/reset sessions, change models and settings, snapshot
+  question + providers, cost estimate.
 - `case_generator` — coach prompt + parsing for generated/imported cases.
 - `case_manager` — add/edit/delete cases, train/holdout splits, confirm (draft → ready).
 - `evaluator` — run one iteration: target model grading + judging, stores results.
@@ -104,12 +131,23 @@ Status: `draft` (cases being edited) → `generating` → `ready` (cases confirm
 - `scorer` — pure maths above (unit tested).
 - `coach_loop` — orchestrates baseline + iterations, stopping rules, best iteration, resumable.
 - `applier` — save best prompt as a new question version.
+- `backend` — which AI backend a session uses; `entry_point` — links from the question bank and
+  AIText edit form.
+- `local\access`, `local\role` — page setup and access checks for site users and teachers; the
+  Prompt coach user role.
+- `local\provider_call`, `local\ai_manager_call`, `local\provider_exception` — the two request
+  routes and their errors. `local\hook_callbacks` — hook listeners.
+- `output\session_page` — shared parts of the session pages (summary, progress, diff, back link,
+  problem notice).
+- `form\setup_form` (shares `add_loop_settings()` with `form\settings_form`), `form\models_form`,
+  `form\case_form`, `form\generate_form`.
 - `task\generate_cases`, `task\run_coaching` — ad-hoc tasks run as the creating user.
 - `external\get_progress` — `{status, stage, completed, total}`.
 - `privacy\provider` — session.usermodified; anonymise on delete.
 
 ## Pages
-`index.php` (sessions list), `setup.php`, `cases.php`, `view.php`, `apply.php`, `export.php`.
+`index.php` (sessions list, with Edit/Cancel/Delete), `setup.php`, `cases.php`, `view.php`
+(results, start/resume/run again, apply), `edit.php` (settings), `models.php` (models).
 
 ## Security
 `admin_externalpage_setup` / `require_capability('tool/promptcoach:use')` everywhere; `sesskey`
@@ -140,9 +178,16 @@ what we want to test.
 - `forced_question` applies `qtype_aitext\ai_system_instruction`, as real AIText grading does.
 - The coach sees train cases only (worst first) and train scores only in the history.
 
+## Implementation notes (milestones 4–5)
+- The results view, diff and apply are in `view.php`; there is no separate `apply.php`.
+- Run again, Edit settings and the call limit notice are described in Workflow step 7 and Cost
+  guard.
+- The coach is not told the target model's name; it only sees its results. The system message is
+  not shown to the coach either.
+
 ## Milestones
 1. Scaffold: install.xml, caps, settings, privacy, helpers, scorer + tests, sessions list. ✔
 2. Setup + cases pages, case generation task. ✔
 3. Evaluator + refiner + loop task, progress page. ✔
-4. Results view, diff, export.
-5. Apply as new version, Behat smoke test.
+4. Results view, diff ✔; export (not started).
+5. Apply as new version ✔; Behat smoke test (not started).

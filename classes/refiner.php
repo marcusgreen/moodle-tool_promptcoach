@@ -128,7 +128,7 @@ class refiner {
         uasort($cases, fn($a, $b) => $scores[$a->id] <=> $scores[$b->id]);
 
         $quote = fn(?string $text) => shorten_text(trim(html_to_text((string) $text, 0, false)), self::MAX_QUOTE, true);
-        $mark = fn(float $fraction) => format_float($fraction * $session->defaultmark, -1);
+        $mark = fn(float $fraction) => format_float($fraction * $session->defaultmark, 2, true, true);
         $blocks = [];
         $n = 0;
         foreach ($cases as $case) {

@@ -50,6 +50,16 @@ class provider implements
             'timecreated' => 'privacy:metadata:session:timecreated',
         ], 'privacy:metadata:session');
         $collection->add_subsystem_link('core_ai', [], 'privacy:metadata:core_ai');
+        // With local_ai_manager, each request is logged in its request log with
+        // component='tool_promptcoach'. local_ai_manager's privacy provider exports and deletes it.
+        $collection->add_database_table('local_ai_manager_request_log', [
+            'userid' => 'privacy:metadata:local_ai_manager_request_log:userid',
+            'contextid' => 'privacy:metadata:local_ai_manager_request_log:contextid',
+            'component' => 'privacy:metadata:local_ai_manager_request_log:component',
+            'prompttext' => 'privacy:metadata:local_ai_manager_request_log:prompttext',
+            'promptcompletion' => 'privacy:metadata:local_ai_manager_request_log:promptcompletion',
+            'timecreated' => 'privacy:metadata:local_ai_manager_request_log:timecreated',
+        ], 'privacy:metadata:local_ai_manager_request_log');
         return $collection;
     }
 

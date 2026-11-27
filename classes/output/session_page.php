@@ -50,6 +50,61 @@ class session_page {
     }
 
     /**
+     * Link back to the list of coaching sessions, shown at the top of each session page.
+     *
+     * @return string HTML
+     */
+    public static function back_link(): string {
+        global $OUTPUT;
+        return html_writer::div(html_writer::link(
+            new moodle_url('/admin/tool/promptcoach/index.php'),
+            $OUTPUT->larrow() . ' ' . get_string('sessions', 'tool_promptcoach')
+        ), 'mb-2');
+    }
+
+    /**
+     * Notice for a reason the session cannot be started, with links to fix it.
+     *
+     * For too many estimated calls it links to the settings (repeats, maximum iterations), the
+     * cases and, for site admins, the call limit.
+     *
+     * @param \stdClass $session
+     * @param string $problem tool_promptcoach error string id, from case_manager::confirm_problem()
+     * @return string HTML
+     */
+    public static function problem_notice(\stdClass $session, string $problem): string {
+        global $OUTPUT;
+        $max = (int) get_config('tool_promptcoach', 'maxcalls');
+        $message = get_string($problem, 'tool_promptcoach', ['max' => $max]);
+        if ($problem === 'err_toomanycalls') {
+            $settings = session_manager::get_settings($session);
+            $links = [
+                html_writer::link(
+                    new moodle_url('/admin/tool/promptcoach/edit.php', ['id' => $session->id]),
+                    get_string('editsettings', 'tool_promptcoach')
+                ),
+                html_writer::link(
+                    new moodle_url('/admin/tool/promptcoach/cases.php', ['id' => $session->id]),
+                    get_string('cases', 'tool_promptcoach')
+                ),
+            ];
+            if (has_capability('moodle/site:config', \context_system::instance())) {
+                $links[] = html_writer::link(
+                    new moodle_url('/admin/settings.php', ['section' => 'tool_promptcoach_settings']),
+                    get_string('raisecalllimit', 'tool_promptcoach')
+                );
+            }
+            $message .= html_writer::div(get_string('toomanycalls_detail', 'tool_promptcoach', [
+                'calls' => session_manager::estimate_calls(count(case_manager::get_cases($session->id)), $settings),
+                'cases' => count(case_manager::get_cases($session->id)),
+                'repeats' => $settings['repeats'],
+                'maxiterations' => $settings['maxiterations'],
+            ]), 'mt-1') . html_writer::div(implode(' | ', $links), 'mt-1');
+        }
+        return $OUTPUT->notification($message, 'warning', false);
+    }
+
+    /**
      * Summary list: question, models, status, case counts, estimated calls.
      *
      * @param \stdClass $session
@@ -120,6 +175,72 @@ class session_page {
             'total' => $total,
             'percent' => min(100, round(100 * $session->completed / $total)),
         ]);
+    }
+
+    /**
+     * Original and changed text side by side, with removed and added lines highlighted.
+     *
+     * The columns stack on narrow screens.
+     *
+     * @param string|null $old original text
+     * @param string|null $new changed text
+     * @param string $newlabel heading of the changed column
+     * @return string HTML
+     */
+    public static function compare(?string $old, ?string $new, string $newlabel): string {
+        [$oldlines, $newlines] = self::diff_lines((string) $old, (string) $new);
+        $column = fn(string $label, array $lines, string $changedclass) => html_writer::div(
+            html_writer::tag('h6', $label) . html_writer::tag(
+                'pre',
+                implode('', array_map(fn($line) => html_writer::span(
+                    s($line[0]) === '' ? '&nbsp;' : s($line[0]),
+                    'd-block' . ($line[1] ? ' ' . $changedclass : '')
+                ), $lines)),
+                ['class' => 'border p-2 text-wrap', 'style' => 'white-space: pre-wrap;']
+            ),
+            'col-md-6'
+        );
+        return html_writer::div(
+            $column(get_string('original', 'tool_promptcoach'), $oldlines, 'bg-danger-subtle')
+                . $column($newlabel, $newlines, 'bg-success-subtle'),
+            'row'
+        );
+    }
+
+    /**
+     * Mark which lines of two texts are not in their longest common subsequence.
+     *
+     * @param string $old
+     * @param string $new
+     * @return array [old lines, new lines], each a list of [text, changed]
+     */
+    public static function diff_lines(string $old, string $new): array {
+        $a = preg_split('/\R/', $old);
+        $b = preg_split('/\R/', $new);
+        $n = count($a);
+        $m = count($b);
+        // Lengths of the longest common subsequence of the suffixes a[i..] and b[j..].
+        $lcs = array_fill(0, $n + 1, array_fill(0, $m + 1, 0));
+        for ($i = $n - 1; $i >= 0; $i--) {
+            for ($j = $m - 1; $j >= 0; $j--) {
+                $lcs[$i][$j] = trim($a[$i]) === trim($b[$j])
+                    ? $lcs[$i + 1][$j + 1] + 1
+                    : max($lcs[$i + 1][$j], $lcs[$i][$j + 1]);
+            }
+        }
+        $oldlines = array_map(fn($line) => [$line, true], $a);
+        $newlines = array_map(fn($line) => [$line, true], $b);
+        for ($i = 0, $j = 0; $i < $n && $j < $m;) {
+            if (trim($a[$i]) === trim($b[$j])) {
+                $oldlines[$i++][1] = false;
+                $newlines[$j++][1] = false;
+            } else if ($lcs[$i + 1][$j] >= $lcs[$i][$j + 1]) {
+                $i++;
+            } else {
+                $j++;
+            }
+        }
+        return [$oldlines, $newlines];
     }
 
     /**

@@ -20,6 +20,7 @@ use core_external\external_api;
 use core_external\external_function_parameters;
 use core_external\external_single_structure;
 use core_external\external_value;
+use tool_promptcoach\local\access;
 
 /**
  * Report the progress of a coaching session, for polling from the session page.
@@ -49,16 +50,17 @@ class get_progress extends external_api {
     public static function execute(int $sessionid): array {
         global $DB;
         ['sessionid' => $sessionid] = self::validate_parameters(self::execute_parameters(), ['sessionid' => $sessionid]);
-        $context = \context_system::instance();
-        self::validate_context($context);
-        require_capability('tool/promptcoach:use', $context);
-
         $session = $DB->get_record(
             'tool_promptcoach_session',
             ['id' => $sessionid],
-            'id, status, stage, total, completed',
+            'id, contextid, usermodified, status, stage, total, completed',
             MUST_EXIST
         );
+        $context = access::session_context($session);
+        self::validate_context($context);
+        require_capability('tool/promptcoach:use', $context);
+        access::require_session($session);
+
         return [
             'status' => $session->status,
             'stage' => (string) $session->stage,

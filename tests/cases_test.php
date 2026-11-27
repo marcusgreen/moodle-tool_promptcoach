@@ -139,9 +139,11 @@ final class cases_test extends \advanced_testcase {
         $this->assertSame('err_toomanycalls', case_manager::confirm_problem($session));
         set_config('maxcalls', 0, 'tool_promptcoach');
 
-        case_manager::confirm($session);
+        // The only case is an anchor, which keeps its split.
+        $this->assertFalse(case_manager::confirm($session));
         $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
         $this->assertSame(session_manager::STATUS_READY, $session->status);
+        $this->assertSame(case_manager::SPLIT_TRAIN, $DB->get_field('tool_promptcoach_case', 'split', ['id' => $id]));
 
         try {
             case_manager::delete($session, $id);
@@ -152,6 +154,41 @@ final class cases_test extends \advanced_testcase {
         case_manager::reopen($session);
         $status = $DB->get_field('tool_promptcoach_session', 'status', ['id' => $session->id]);
         $this->assertSame(session_manager::STATUS_DRAFT, $status);
+    }
+
+    /**
+     * Confirming assigns holdout cases only if there are none yet.
+     */
+    public function test_confirm_assigns_splits(): void {
+        global $DB;
+        $addcases = function (\stdClass $session, ?int $holdoutindex): void {
+            global $DB;
+            for ($i = 0; $i < 8; $i++) {
+                $DB->insert_record('tool_promptcoach_case', [
+                    'sessionid' => $session->id,
+                    'source' => case_manager::SOURCE_GENERATED,
+                    'response' => "r$i",
+                    'expectationby' => case_manager::BY_COACH,
+                    'split' => $i === $holdoutindex ? case_manager::SPLIT_HOLDOUT : case_manager::SPLIT_TRAIN,
+                    'timecreated' => time(),
+                ]);
+            }
+        };
+        $holdouts = fn(\stdClass $session) => $DB->count_records('tool_promptcoach_case', [
+            'sessionid' => $session->id,
+            'split' => case_manager::SPLIT_HOLDOUT,
+        ]);
+
+        $session = $this->create_session(['holdout' => 25]);
+        $addcases($session, null);
+        $this->assertTrue(case_manager::confirm($session));
+        $this->assertEquals(2, $holdouts($session));
+
+        // A split set by hand is kept.
+        $session = $this->create_session(['holdout' => 25]);
+        $addcases($session, 0);
+        $this->assertFalse(case_manager::confirm($session));
+        $this->assertEquals(1, $holdouts($session));
     }
 
     /**

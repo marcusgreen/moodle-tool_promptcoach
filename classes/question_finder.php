@@ -125,6 +125,25 @@ class question_finder {
     }
 
     /**
+     * One AIText question, for starting a session from the question bank.
+     *
+     * @param int $questionid
+     * @return \stdClass|null with id, name, contextid and samplecount; null if missing or not AIText
+     */
+    public static function get_question(int $questionid): ?\stdClass {
+        global $DB;
+        $sql = "SELECT q.id, q.name, qc.contextid,
+                       (SELECT COUNT(1) FROM {qtype_aitext_sampleresponses} sr
+                         WHERE sr.question = q.id AND sr.response IS NOT NULL) AS samplecount
+                  FROM {question} q
+                  JOIN {question_versions} qv ON qv.questionid = q.id
+                  JOIN {question_bank_entries} qbe ON qbe.id = qv.questionbankentryid
+                  JOIN {question_categories} qc ON qc.id = qbe.questioncategoryid
+                 WHERE q.id = :id AND q.qtype = :qtype";
+        return $DB->get_record_sql($sql, ['id' => $questionid, 'qtype' => 'aitext']) ?: null;
+    }
+
+    /**
      * Non-empty sample responses for a question.
      *
      * @param int $questionid

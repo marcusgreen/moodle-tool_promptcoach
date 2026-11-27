@@ -187,14 +187,30 @@ class case_manager {
     /**
      * Confirm the cases: draft becomes ready.
      *
+     * If the session has a holdout percentage but no holdout case yet, splits are assigned first,
+     * so a holdout set is not skipped by accident. Splits already set by hand are kept.
+     *
      * @param \stdClass $session
+     * @return bool true if cases were moved to the holdout set
      */
-    public static function confirm(\stdClass $session): void {
+    public static function confirm(\stdClass $session): bool {
+        global $DB;
         self::require_draft($session);
         if ($problem = self::confirm_problem($session)) {
             throw new moodle_exception($problem, 'tool_promptcoach');
         }
+        $holdout = session_manager::get_settings($session)['holdout'];
+        $hasholdout = fn() => $DB->record_exists(
+            'tool_promptcoach_case',
+            ['sessionid' => $session->id, 'split' => self::SPLIT_HOLDOUT]
+        );
+        $assigned = false;
+        if ($holdout > 0 && !$hasholdout()) {
+            self::assign_splits($session, $holdout);
+            $assigned = $hasholdout();
+        }
         session_manager::set_progress($session->id, ['status' => session_manager::STATUS_READY]);
+        return $assigned;
     }
 
     /**

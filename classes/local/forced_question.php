@@ -26,10 +26,12 @@ require_once($CFG->libdir . '/questionlib.php');
 require_once($CFG->dirroot . '/question/type/aitext/question.php');
 
 /**
- * An AIText question that sends every LLM request to one specific core AI provider instance.
+ * An AIText question that sends its LLM requests to the target model chosen for a session.
  *
- * Core AI's manager::process_action() always routes to the first enabled provider, so the
- * processor is called directly through provider_call instead. Prompt building and mark parsing stay in
+ * The target is either a core AI provider instance or a local_ai_manager purpose. Core AI's
+ * manager::process_action() always routes to the first enabled provider, so the processor is
+ * called directly through provider_call instead. With local_ai_manager the feedback request goes
+ * to the target purpose and other requests to their own purpose, as in qtype_aitext. Prompt building and mark parsing stay in
  * qtype_aitext_question::grade_response(), so results match real AIText grading.
  *
  * @package    tool_promptcoach
@@ -37,8 +39,8 @@ require_once($CFG->dirroot . '/question/type/aitext/question.php');
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class forced_question extends \qtype_aitext_question {
-    /** @var provider The provider instance every request is sent to. */
-    public provider $provider;
+    /** @var provider|string The provider instance or local_ai_manager purpose requests are sent to. */
+    public provider|string $provider;
 
     /** @var int|null Prompt tokens reported for the last feedback request. */
     public ?int $lastprompttokens = null;
@@ -59,10 +61,10 @@ class forced_question extends \qtype_aitext_question {
      * Build a forced question from a loaded AIText question.
      *
      * @param \qtype_aitext_question $question the question as loaded by the question bank
-     * @param provider $provider the provider instance to use
+     * @param provider|string $provider the provider instance or local_ai_manager purpose to use
      * @return self
      */
-    public static function from(\qtype_aitext_question $question, provider $provider): self {
+    public static function from(\qtype_aitext_question $question, provider|string $provider): self {
         $forced = new static();
         foreach (get_object_vars($question) as $name => $value) {
             $forced->$name = $value;
@@ -94,6 +96,10 @@ class forced_question extends \qtype_aitext_question {
             $this->lastlatencyms = null;
         }
 
+        if (is_string($this->provider)) {
+            return $this->perform_ai_manager_request($prompt, $purpose);
+        }
+
         $action = new generate_text(
             contextid: $this->get_contextid_for_ai_request(),
             userid: $USER->id,
@@ -123,5 +129,36 @@ class forced_question extends \qtype_aitext_question {
             $this->lastcompletiontokens = is_numeric($data['completiontokens'] ?? null) ? (int) $data['completiontokens'] : null;
         }
         return $data['generatedcontent'];
+    }
+
+    /**
+     * Send the prompt through local_ai_manager.
+     *
+     * The feedback request goes to the target purpose. Like qtype_aitext with local_ai_manager,
+     * no AIText system instruction is added.
+     *
+     * @param string $prompt
+     * @param string $purpose
+     * @return string the generated text
+     * @throws provider_exception
+     */
+    private function perform_ai_manager_request(string $prompt, string $purpose): string {
+        $sendto = $purpose === 'feedback' ? $this->provider : $purpose;
+        try {
+            $result = ai_manager_call::send($sendto, $prompt, $this->get_contextid_for_ai_request());
+        } catch (provider_exception $e) {
+            if ($purpose === 'feedback') {
+                $this->lasterror = $e->getMessage();
+                $this->lastexception = $e;
+            }
+            throw $e;
+        }
+        $this->modelused = $result['model'];
+        if ($purpose === 'feedback') {
+            $this->lastlatencyms = $result['latencyms'];
+            $this->lastprompttokens = $result['prompttokens'];
+            $this->lastcompletiontokens = $result['completiontokens'];
+        }
+        return $result['content'];
     }
 }

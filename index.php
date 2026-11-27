@@ -25,18 +25,29 @@
 require_once(__DIR__ . '/../../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
 
+use tool_promptcoach\local\access;
 use tool_promptcoach\session_manager;
 
 $action = optional_param('action', '', PARAM_ALPHA);
 $sessionid = optional_param('id', 0, PARAM_INT);
 $confirm = optional_param('confirm', 0, PARAM_BOOL);
 
-admin_externalpage_setup('tool_promptcoach');
-require_capability('tool/promptcoach:use', context_system::instance());
 $baseurl = new moodle_url('/admin/tool/promptcoach/index.php');
+if (access::is_site_user()) {
+    access::setup_page($baseurl, null);
+} else {
+    // Users who coach in courses only see their own sessions here.
+    require_login();
+    $PAGE->set_context(context_user::instance($USER->id));
+    $PAGE->set_url($baseurl);
+    $PAGE->set_pagelayout('standard');
+    $PAGE->set_title(get_string('pluginname', 'tool_promptcoach'));
+    $PAGE->set_heading(get_string('pluginname', 'tool_promptcoach'));
+}
 
 if ($action && $sessionid) {
     $session = $DB->get_record('tool_promptcoach_session', ['id' => $sessionid], '*', MUST_EXIST);
+    access::require_session($session);
     if ($action === 'cancel') {
         require_sesskey();
         session_manager::cancel($session->id);
@@ -61,14 +72,18 @@ if ($action && $sessionid) {
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('pluginname', 'tool_promptcoach'));
-echo html_writer::div($OUTPUT->single_button(
-    new moodle_url('/admin/tool/promptcoach/setup.php'),
-    get_string('newsession', 'tool_promptcoach'),
-    'get',
-    ['type' => single_button::BUTTON_PRIMARY]
-), 'mb-3');
+if (access::is_site_user()) {
+    echo html_writer::div($OUTPUT->single_button(
+        new moodle_url('/admin/tool/promptcoach/setup.php'),
+        get_string('newsession', 'tool_promptcoach'),
+        'get',
+        ['type' => single_button::BUTTON_PRIMARY]
+    ), 'mb-3');
+} else {
+    echo html_writer::tag('p', get_string('startfromquestionbank', 'tool_promptcoach'));
+}
 
-if (count(\tool_promptcoach\provider_finder::get_providers()) < 2) {
+if (access::can_choose_models() && count(\tool_promptcoach\provider_finder::get_providers()) < 2) {
     echo $OUTPUT->notification(get_string(
         'noproviders',
         'tool_promptcoach',
@@ -76,7 +91,12 @@ if (count(\tool_promptcoach\provider_finder::get_providers()) < 2) {
     ), 'warning');
 }
 
-$sessions = $DB->get_records('tool_promptcoach_session', null, 'timecreated DESC');
+$sessions = $DB->get_records(
+    'tool_promptcoach_session',
+    access::can_manage_all() ? null : ['usermodified' => $USER->id],
+    'timecreated DESC'
+);
+$sessions = array_filter($sessions, [access::class, 'can_access_session']);
 if (!$sessions) {
     echo $OUTPUT->notification(get_string('nosessions', 'tool_promptcoach'), 'info');
     echo $OUTPUT->footer();
@@ -101,6 +121,12 @@ foreach ($sessions as $session) {
         $actions[] = html_writer::link(
             new moodle_url($baseurl, ['action' => 'cancel', 'id' => $session->id, 'sesskey' => sesskey()]),
             get_string('cancel')
+        );
+    }
+    if (session_manager::models_changeable($session)) {
+        $actions[] = html_writer::link(
+            new moodle_url('/admin/tool/promptcoach/edit.php', ['id' => $session->id]),
+            get_string('edit')
         );
     }
     $actions[] = html_writer::link(

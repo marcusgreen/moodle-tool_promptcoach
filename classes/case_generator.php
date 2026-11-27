@@ -206,7 +206,7 @@ class case_generator {
             }
             $lines[] = get_string('exampleline', 'tool_promptcoach', [
                 'response' => $case->response,
-                'marks' => format_float($case->expectedfraction * $session->defaultmark, -1),
+                'marks' => format_float($case->expectedfraction * $session->defaultmark, 2, true, true),
                 'feedback' => (string) $case->expectedfeedback,
             ]);
         }

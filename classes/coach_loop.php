@@ -22,8 +22,9 @@ use moodle_exception;
  * Runs the baseline and the coaching iterations for a session, with the stopping rules.
  *
  * Iteration 0 is the original prompt. Each later iteration is the coach's rewrite of the best
- * iteration so far, evaluated on all cases. The loop stops when the best score reaches the target,
- * after patience iterations without a new best, or at the maximum number of iterations.
+ * iteration so far, evaluated on all cases. The loop stops when the best iteration's train and holdout
+ * scores both reach the target, after patience iterations without a new best, or at the maximum number
+ * of iterations.
  * The best iteration is chosen by holdout score (train score as tiebreak), not the last one.
  *
  * Everything is stored as it happens, so an interrupted or cancelled session can be resumed.
@@ -81,10 +82,7 @@ class coach_loop {
         $session->status = session_manager::STATUS_RUNNING;
         $settings = session_manager::get_settings($session);
 
-        $target = provider_finder::get_provider((int) $session->targetproviderid);
-        if (!$target) {
-            throw new moodle_exception('err_providerunavailable', 'tool_promptcoach');
-        }
+        $target = session_manager::target($session);
         $judge = session_manager::judge_client($session);
         $coach = session_manager::coach_client($session);
         $oncall = function (string $stage) use ($sessionid) {
@@ -197,8 +195,9 @@ class coach_loop {
         if (!$best) {
             return 'failed';
         }
-        $bestscore = (float) ($best->holdoutscore ?? $best->trainscore);
-        if ($bestscore >= $settings['target']) {
+        // Both splits must reach the target, so a perfect score on a few holdout cases does not end coaching early.
+        $scores = array_filter([$best->trainscore, $best->holdoutscore], fn($score) => $score !== null);
+        if ($scores && min(array_map('floatval', $scores)) >= $settings['target']) {
             return 'target';
         }
         $latest = end($iterations);

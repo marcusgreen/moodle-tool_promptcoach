@@ -21,6 +21,10 @@
         <FIELD NAME="targetname" TYPE="char" LENGTH="255" NOTNULL="true" SEQUENCE="false"/>
         <FIELD NAME="targetmodel" TYPE="char" LENGTH="255" NOTNULL="false" SEQUENCE="false"/>
         <FIELD NAME="judgeproviderid" TYPE="int" LENGTH="10" NOTNULL="false" SEQUENCE="false" COMMENT="Optional separate feedback judge; null means the coach judges"/>
+        <FIELD NAME="backend" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="core_ai_subsystem" SEQUENCE="false" COMMENT="core_ai_subsystem (provider ids) or local_ai_manager (purposes)"/>
+        <FIELD NAME="coachpurpose" TYPE="char" LENGTH="50" NOTNULL="false" SEQUENCE="false" COMMENT="local_ai_manager purpose of the coach"/>
+        <FIELD NAME="targetpurpose" TYPE="char" LENGTH="50" NOTNULL="false" SEQUENCE="false" COMMENT="local_ai_manager purpose of the target model"/>
+        <FIELD NAME="judgepurpose" TYPE="char" LENGTH="50" NOTNULL="false" SEQUENCE="false" COMMENT="local_ai_manager purpose of the judge; null means the coach judges"/>
         <FIELD NAME="settings" TYPE="text" NOTNULL="false" SEQUENCE="false" COMMENT="JSON: maxiterations, target, patience, repeats, holdout, casecount, editmarkscheme"/>
         <FIELD NAME="status" TYPE="char" LENGTH="20" NOTNULL="true" DEFAULT="draft" SEQUENCE="false" COMMENT="draft, generating, ready, queued, running, done, failed or cancelled"/>
         <FIELD NAME="stage" TYPE="char" LENGTH="40" NOTNULL="false" SEQUENCE="false" COMMENT="Human readable step, e.g. iteration 2 grading"/>

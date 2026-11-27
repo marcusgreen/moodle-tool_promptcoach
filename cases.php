@@ -22,6 +22,7 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:ignore moodle.Files.RequireLogin.Missing -- access::setup_page() calls require_login().
 require_once(__DIR__ . '/../../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
 
@@ -29,6 +30,7 @@ use tool_promptcoach\case_generator;
 use tool_promptcoach\case_manager;
 use tool_promptcoach\form\case_form;
 use tool_promptcoach\form\generate_form;
+use tool_promptcoach\local\access;
 use tool_promptcoach\output\session_page;
 use tool_promptcoach\session_manager;
 
@@ -37,13 +39,10 @@ $action = optional_param('action', '', PARAM_ALPHA);
 $caseid = optional_param('caseid', 0, PARAM_INT);
 $confirm = optional_param('confirm', 0, PARAM_BOOL);
 
-admin_externalpage_setup('tool_promptcoach');
-require_capability('tool/promptcoach:use', context_system::instance());
-
 $session = $DB->get_record('tool_promptcoach_session', ['id' => $id], '*', MUST_EXIST);
 $settings = session_manager::get_settings($session);
 $url = new moodle_url('/admin/tool/promptcoach/cases.php', ['id' => $session->id]);
-$PAGE->set_url($url);
+access::setup_session_page($session, $url);
 $PAGE->navbar->add(format_string($session->name), $url);
 $isdraft = $session->status === session_manager::STATUS_DRAFT;
 
@@ -55,8 +54,8 @@ if (in_array($action, ['splits', 'confirm', 'reopen', 'cancel'])) {
         case_manager::assign_splits($session, $settings['holdout']);
         $message = get_string('splitsassigned', 'tool_promptcoach');
     } else if ($action === 'confirm') {
-        case_manager::confirm($session);
-        $message = get_string('casesconfirmed', 'tool_promptcoach');
+        $assigned = case_manager::confirm($session);
+        $message = get_string($assigned ? 'casesconfirmed_splits' : 'casesconfirmed', 'tool_promptcoach', $settings['holdout']);
     } else if ($action === 'reopen') {
         case_manager::reopen($session);
     } else {
@@ -112,7 +111,7 @@ if ($action === 'edit' && $isdraft) {
         $form->set_data([
             'caseid' => $case->id,
             'response' => $case->response,
-            'expectedmark' => format_float($case->expectedfraction * $session->defaultmark, -1),
+            'expectedmark' => format_float($case->expectedfraction * $session->defaultmark, 2, true, true),
             'expectedfeedback' => $case->expectedfeedback,
             'category' => (string) $case->category,
             'split' => $case->split,
@@ -146,6 +145,7 @@ if ($isdraft) {
 $cases = case_manager::get_cases($session->id);
 
 echo $OUTPUT->header();
+echo session_page::back_link();
 echo $OUTPUT->heading(format_string($session->name));
 echo session_page::summary($session);
 
@@ -183,15 +183,16 @@ if ($isdraft) {
     );
     $button->disabled = (bool) $problem;
     echo $OUTPUT->render($button);
-    echo $OUTPUT->single_button(
-        new moodle_url('/admin/tool/promptcoach/models.php', ['id' => $session->id]),
-        get_string('changemodels', 'tool_promptcoach'),
-        'get'
-    );
+    if (access::can_choose_models()) {
+        echo $OUTPUT->single_button(
+            new moodle_url('/admin/tool/promptcoach/models.php', ['id' => $session->id]),
+            get_string('changemodels', 'tool_promptcoach'),
+            'get'
+        );
+    }
     echo html_writer::end_div();
     if ($problem && $cases) {
-        $a = ['max' => get_config('tool_promptcoach', 'maxcalls')];
-        echo $OUTPUT->notification(get_string($problem, 'tool_promptcoach', $a), 'info');
+        echo session_page::problem_notice($session, $problem);
     }
 
     echo html_writer::start_tag('details', ['class' => 'mb-3 border p-2', 'open' => $cases ? null : 'open']);
@@ -212,11 +213,13 @@ if ($isdraft) {
         new moodle_url($url, ['action' => 'reopen', 'sesskey' => sesskey()]),
         get_string('reopencases', 'tool_promptcoach')
     );
-    echo $OUTPUT->single_button(
-        new moodle_url('/admin/tool/promptcoach/models.php', ['id' => $session->id]),
-        get_string('changemodels', 'tool_promptcoach'),
-        'get'
-    );
+    if (access::can_choose_models()) {
+        echo $OUTPUT->single_button(
+            new moodle_url('/admin/tool/promptcoach/models.php', ['id' => $session->id]),
+            get_string('changemodels', 'tool_promptcoach'),
+            'get'
+        );
+    }
     echo html_writer::end_div();
 } else if (in_array($session->status, session_page::RESULT_STATUSES)) {
     echo html_writer::div(html_writer::link(
@@ -234,16 +237,19 @@ if (!$cases) {
 $table = new html_table();
 $table->attributes['class'] = 'generaltable table-sm';
 $table->head = [
+    get_string('casenumber', 'tool_promptcoach'),
     get_string('source', 'tool_promptcoach'),
     get_string('category', 'tool_promptcoach'),
     get_string('response', 'tool_promptcoach'),
     get_string('expectedmarkshort', 'tool_promptcoach'),
     get_string('expectedfeedback', 'tool_promptcoach'),
-    get_string('split', 'tool_promptcoach'),
+    get_string('split', 'tool_promptcoach') . $OUTPUT->help_icon('split', 'tool_promptcoach'),
     get_string('actions'),
 ];
 $badge = fn(string $text, string $type) => html_writer::span($text, "badge bg-{$type} text-bg-{$type}");
+$number = 0;
 foreach ($cases as $case) {
+    $number++;
     $by = match ($case->expectationby) {
         case_manager::BY_HUMAN => $badge(get_string('by_human', 'tool_promptcoach'), 'success'),
         case_manager::BY_PENDING => $badge(get_string('by_pending', 'tool_promptcoach'), 'warning'),
@@ -259,10 +265,12 @@ foreach ($cases as $case) {
         $actions[] = html_writer::link(new moodle_url($url, ['action' => 'delete', 'caseid' => $case->id]), get_string('delete'));
     }
     $table->data[] = [
+        $number,
         get_string('source_' . $case->source, 'tool_promptcoach'),
         $case->category ? get_string('category_' . $case->category, 'tool_promptcoach') : '',
         html_writer::div($responsecell, 'text-break', ['style' => 'white-space: pre-wrap; max-width: 30em;']),
-        format_float($case->expectedfraction * $session->defaultmark, -1) . ' / ' . format_float($session->defaultmark, -1)
+        format_float($case->expectedfraction * $session->defaultmark, 2, true, true)
+            . ' / ' . format_float($session->defaultmark, -1)
             . ' ' . $by,
         s((string) $case->expectedfeedback),
         get_string('split_' . $case->split, 'tool_promptcoach') . ($case->locked ? ' ' . $OUTPUT->pix_icon(

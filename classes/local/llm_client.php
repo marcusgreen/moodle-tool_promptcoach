@@ -21,17 +21,18 @@ use core_ai\provider;
 use moodle_exception;
 
 /**
- * Sends one-shot prompts to a specific core AI provider instance, for the coach and the judge.
+ * Sends one-shot prompts for the coach and the judge.
  *
- * Uses provider_call, like forced_question, so calls bypass the "first enabled provider"
- * routing of core_ai\manager.
+ * Calls go either to a specific core AI provider instance, through provider_call like
+ * forced_question, which bypasses the "first enabled provider" routing of core_ai\manager, or to
+ * a local_ai_manager purpose through ai_manager_call.
  *
  * @package    tool_promptcoach
  * @copyright  2026 Marcus Green
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class llm_client {
-    /** @var \Closure|null Test hook: fn(provider $provider, int $contextid): llm_client. */
+    /** @var \Closure|null Test hook: fn(provider|string $provider, int $contextid): llm_client. */
     public static ?\Closure $factory = null;
 
     /** @var int|null Prompt tokens of the last call. */
@@ -49,25 +50,25 @@ class llm_client {
     /**
      * Constructor.
      *
-     * @param provider $provider the provider instance every call goes to
+     * @param provider|string $provider the provider instance or local_ai_manager purpose every call goes to
      * @param int $contextid context the AI action is logged against
      */
     public function __construct(
-        /** @var provider */
-        protected provider $provider,
+        /** @var provider|string */
+        protected provider|string $provider,
         /** @var int */
         protected int $contextid,
     ) {
     }
 
     /**
-     * Make a client for a provider, honouring the test hook.
+     * Make a client for a provider or purpose, honouring the test hook.
      *
-     * @param provider $provider
+     * @param provider|string $provider provider instance or local_ai_manager purpose
      * @param int $contextid
      * @return self
      */
-    public static function create(provider $provider, int $contextid): self {
+    public static function create(provider|string $provider, int $contextid): self {
         return self::$factory ? (self::$factory)($provider, $contextid) : new self($provider, $contextid);
     }
 
@@ -85,6 +86,15 @@ class llm_client {
         $this->lastcompletiontokens = null;
         $this->lastlatencyms = null;
         $this->lastmodelused = null;
+
+        if (is_string($this->provider)) {
+            $result = ai_manager_call::send($this->provider, $prompt, $this->contextid);
+            $this->lastlatencyms = $result['latencyms'];
+            $this->lastmodelused = $result['model'];
+            $this->lastprompttokens = $result['prompttokens'];
+            $this->lastcompletiontokens = $result['completiontokens'];
+            return $result['content'];
+        }
 
         $result = provider_call::send($this->provider, new generate_text(
             contextid: $this->contextid,

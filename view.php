@@ -22,12 +22,16 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:ignore moodle.Files.RequireLogin.Missing -- access::setup_page() calls require_login().
 require_once(__DIR__ . '/../../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
+require_once($CFG->libdir . '/questionlib.php');
 
+use tool_promptcoach\applier;
 use tool_promptcoach\case_manager;
 use tool_promptcoach\coach_loop;
 use tool_promptcoach\evaluator;
+use tool_promptcoach\local\access;
 use tool_promptcoach\output\session_page;
 use tool_promptcoach\scorer;
 use tool_promptcoach\session_manager;
@@ -36,17 +40,23 @@ $id = required_param('id', PARAM_INT);
 $action = optional_param('action', '', PARAM_ALPHA);
 $iterationid = optional_param('iteration', 0, PARAM_INT);
 
-admin_externalpage_setup('tool_promptcoach');
-require_capability('tool/promptcoach:use', context_system::instance());
-
 $session = $DB->get_record('tool_promptcoach_session', ['id' => $id], '*', MUST_EXIST);
 $url = new moodle_url('/admin/tool/promptcoach/view.php', ['id' => $session->id]);
-$PAGE->set_url($url);
+access::setup_session_page($session, $url);
 $PAGE->navbar->add(format_string($session->name), $url);
+
+// A session that cannot be started goes back to its page, which shows how to fix the problem.
+$refusestart = function () use ($session, $url): void {
+    if ($problem = case_manager::confirm_problem($session)) {
+        $message = get_string($problem, 'tool_promptcoach', ['max' => get_config('tool_promptcoach', 'maxcalls')]);
+        redirect($url, $message, null, \core\output\notification::NOTIFY_ERROR);
+    }
+};
 
 if (in_array($action, ['start', 'cancel'])) {
     require_sesskey();
     if ($action === 'start') {
+        $refusestart();
         coach_loop::queue($session, $USER->id);
         redirect($url, get_string('coachingqueued', 'tool_promptcoach'));
     }
@@ -54,27 +64,82 @@ if (in_array($action, ['start', 'cancel'])) {
     redirect($url, get_string('sessioncancelled', 'tool_promptcoach'));
 }
 
+if ($action === 'rerun' && $session->status === session_manager::STATUS_DONE) {
+    // Check before the reset, so a session that cannot start keeps its results.
+    $refusestart();
+    if (optional_param('confirm', 0, PARAM_BOOL) && confirm_sesskey()) {
+        session_manager::reset($session->id);
+        coach_loop::queue($DB->get_record('tool_promptcoach_session', ['id' => $session->id], '*', MUST_EXIST), $USER->id);
+        redirect($url, get_string('coachingqueued', 'tool_promptcoach'));
+    }
+    echo $OUTPUT->header();
+    echo $OUTPUT->confirm(
+        get_string('confirmrerun', 'tool_promptcoach'),
+        new moodle_url($url, ['action' => 'rerun', 'confirm' => 1, 'sesskey' => sesskey()]),
+        $url
+    );
+    echo $OUTPUT->footer();
+    die();
+}
+
 $iterations = $DB->get_records('tool_promptcoach_iteration', ['sessionid' => $session->id], 'iteration');
+
+if ($action === 'apply' && isset($iterations[$iterationid])) {
+    $iteration = $iterations[$iterationid];
+    applier::require_can_apply($session);
+    if ($problem = applier::apply_problem($session, $iteration)) {
+        redirect($url, get_string($problem, 'tool_promptcoach'), null, \core\output\notification::NOTIFY_ERROR);
+    }
+    $applyurl = new moodle_url($url, ['iteration' => $iteration->id]);
+    if (optional_param('confirm', 0, PARAM_BOOL) && confirm_sesskey()) {
+        applier::apply($session, $iteration);
+        redirect($applyurl, get_string('applied', 'tool_promptcoach'), null, \core\output\notification::NOTIFY_SUCCESS);
+    }
+    echo $OUTPUT->header();
+    echo $OUTPUT->confirm(
+        get_string('confirmapply', 'tool_promptcoach', [
+            'iteration' => $iteration->iteration,
+            'question' => format_string($session->questionname),
+        ]),
+        new moodle_url($applyurl, ['action' => 'apply', 'confirm' => 1, 'sesskey' => sesskey()]),
+        $applyurl
+    );
+    echo $OUTPUT->footer();
+    die();
+}
+
 $selected = $iterations[$iterationid] ?? $iterations[$session->bestiterationid] ?? (end($iterations) ?: null);
 
 echo $OUTPUT->header();
+echo session_page::back_link();
 echo $OUTPUT->heading(format_string($session->name));
 echo session_page::summary($session);
-echo session_page::original_prompt($session);
 
 if ($session->lasterror) {
     echo $OUTPUT->notification(get_string('taskfailed', 'tool_promptcoach', s($session->lasterror)), 'error');
 }
 
+$startable = in_array($session->status, coach_loop::STARTABLE);
+$problem = $startable || $session->status === session_manager::STATUS_DONE ? case_manager::confirm_problem($session) : null;
+if ($problem) {
+    echo session_page::problem_notice($session, $problem);
+}
 echo html_writer::start_div('d-flex flex-wrap gap-2 mb-3');
 if (in_array($session->status, [session_manager::STATUS_QUEUED, session_manager::STATUS_RUNNING])) {
     echo $OUTPUT->single_button(new moodle_url($url, ['action' => 'cancel', 'sesskey' => sesskey()]), get_string('cancel'));
-} else if (in_array($session->status, coach_loop::STARTABLE)) {
+} else if ($startable) {
     echo $OUTPUT->single_button(
         new moodle_url($url, ['action' => 'start', 'sesskey' => sesskey()]),
         get_string($iterations ? 'resumecoaching' : 'startcoaching', 'tool_promptcoach'),
         'post',
-        ['type' => single_button::BUTTON_PRIMARY]
+        ['type' => single_button::BUTTON_PRIMARY, 'disabled' => (bool) $problem]
+    );
+} else if ($session->status === session_manager::STATUS_DONE) {
+    echo $OUTPUT->single_button(
+        new moodle_url($url, ['action' => 'rerun']),
+        get_string('rerun', 'tool_promptcoach'),
+        'get',
+        ['disabled' => (bool) $problem]
     );
 }
 echo $OUTPUT->single_button(
@@ -83,6 +148,13 @@ echo $OUTPUT->single_button(
     'get'
 );
 if (session_manager::models_changeable($session)) {
+    echo $OUTPUT->single_button(
+        new moodle_url('/admin/tool/promptcoach/edit.php', ['id' => $session->id]),
+        get_string('editsettings', 'tool_promptcoach'),
+        'get'
+    );
+}
+if (access::can_choose_models() && session_manager::models_changeable($session)) {
     echo $OUTPUT->single_button(
         new moodle_url('/admin/tool/promptcoach/models.php', ['id' => $session->id]),
         get_string('changemodels', 'tool_promptcoach'),
@@ -96,6 +168,7 @@ if (in_array($session->status, [session_manager::STATUS_QUEUED, session_manager:
 }
 
 if (!$iterations) {
+    echo session_page::original_prompt($session);
     echo $OUTPUT->notification(get_string('noiterations', 'tool_promptcoach'), 'info');
     echo $OUTPUT->footer();
     die();
@@ -109,8 +182,8 @@ $table = new html_table();
 $table->attributes['class'] = 'generaltable table-sm';
 $table->head = [
     get_string('iteration', 'tool_promptcoach'),
-    get_string('trainscore', 'tool_promptcoach'),
-    get_string('holdoutscore', 'tool_promptcoach'),
+    get_string('trainscore', 'tool_promptcoach') . $OUTPUT->help_icon('trainscore', 'tool_promptcoach'),
+    get_string('holdoutscore', 'tool_promptcoach') . $OUTPUT->help_icon('holdoutscore', 'tool_promptcoach'),
     get_string('rationale', 'tool_promptcoach'),
     get_string('coachtokens', 'tool_promptcoach'),
 ];
@@ -144,28 +217,52 @@ if (!$selected) {
 
 // Selected iteration.
 echo $OUTPUT->heading(get_string('iterationdetail', 'tool_promptcoach', $selected->iteration), 3);
-echo html_writer::tag('h5', get_string('aiprompt', 'tool_promptcoach')) . session_page::pre($selected->aiprompt);
-if ((string) $selected->markscheme !== (string) $session->origmarkscheme) {
-    echo html_writer::tag('h5', get_string('markscheme', 'tool_promptcoach')) . session_page::pre($selected->markscheme);
+if ($session->appliedquestionid) {
+    echo $OUTPUT->notification(get_string('appliedinfo', 'tool_promptcoach', $session->appliedquestionid), 'info');
+}
+if (applier::enabled() && !in_array($session->status, [session_manager::STATUS_QUEUED, session_manager::STATUS_RUNNING])) {
+    if ($problem = applier::apply_problem($session, $selected)) {
+        echo html_writer::div(get_string($problem, 'tool_promptcoach'), 'text-muted mb-2');
+    } else if (question_has_capability_on($session->questionid, 'edit')) {
+        echo $OUTPUT->single_button(
+            new moodle_url($url, ['action' => 'apply', 'iteration' => $selected->id]),
+            get_string('apply', 'tool_promptcoach'),
+            'get'
+        );
+    }
+}
+if ($selected->iteration == 0) {
+    echo html_writer::tag('h5', get_string('aiprompt', 'tool_promptcoach')) . session_page::pre($selected->aiprompt);
+} else {
+    echo html_writer::div(get_string('changeshighlighted', 'tool_promptcoach'), 'text-muted small mb-2');
+    $newlabel = get_string('iterationdetail', 'tool_promptcoach', $selected->iteration);
+    echo html_writer::tag('h5', get_string('aiprompt', 'tool_promptcoach'))
+        . session_page::compare($session->origaiprompt, $selected->aiprompt, $newlabel);
+    if ((string) $selected->markscheme !== (string) $session->origmarkscheme) {
+        echo html_writer::tag('h5', get_string('markscheme', 'tool_promptcoach'))
+            . session_page::compare($session->origmarkscheme, $selected->markscheme, $newlabel);
+    }
 }
 
 $results = [];
 foreach ($DB->get_records('tool_promptcoach_result', ['iterationid' => $selected->id], 'attempt') as $result) {
     $results[$result->caseid][] = $result;
 }
-$casescores = evaluator::score($session, $selected->id)['cases'];
+$scores = evaluator::score($session, $selected->id);
+$casescores = $scores['cases'];
 $weights = evaluator::weights();
 $mark = fn(float $fraction) => html_writer::div(get_string('markoutof', 'tool_promptcoach', [
-    'mark' => format_float($fraction * $session->defaultmark, -1),
+    'mark' => format_float($fraction * $session->defaultmark, 2, true, true),
     'max' => format_float($session->defaultmark, -1),
 ]), 'fw-bold');
-$feedback = fn(?string $text) => format_text((string) $text, FORMAT_HTML, ['context' => context_system::instance()]);
+$feedback = fn(?string $text) => format_text((string) $text, FORMAT_HTML, ['context' => $PAGE->context]);
 
 $table = new html_table();
 $table->attributes['class'] = 'generaltable table-sm';
 $table->head = [
+    get_string('casenumber', 'tool_promptcoach'),
     get_string('response', 'tool_promptcoach'),
-    get_string('split', 'tool_promptcoach'),
+    get_string('split', 'tool_promptcoach') . $OUTPUT->help_icon('split', 'tool_promptcoach'),
     get_string('expected', 'tool_promptcoach'),
     get_string('targetresult', 'tool_promptcoach'),
     get_string('judgement', 'tool_promptcoach'),
@@ -175,9 +272,18 @@ $table->head = [
         'sdweight' => format_float($weights[1], 2),
     ]),
 ];
+// Totals per split for the summary rows: mark differences, exact matches and judge scores.
+$totals = [];
+foreach ([case_manager::SPLIT_TRAIN, case_manager::SPLIT_HOLDOUT] as $split) {
+    $totals[$split] = ['cases' => 0, 'diffs' => [], 'exact' => 0, 'judge' => []];
+}
+$number = 0;
 foreach (case_manager::get_cases($session->id) as $case) {
+    $number++;
     $cell = [];
     $judge = [];
+    $total = &$totals[$case->split];
+    $total['cases']++;
     foreach ($results[$case->id] ?? [] as $result) {
         if ($result->skipped) {
             $cell[] = html_writer::span(get_string('skipped', 'tool_promptcoach', s($result->feedback)), 'text-muted');
@@ -188,11 +294,18 @@ foreach (case_manager::get_cases($session->id) as $case) {
             continue;
         }
         $cell[] = $mark((float) $result->fraction) . $feedback($result->feedback);
+        $diff = ((float) $result->fraction - (float) $case->expectedfraction) * $session->defaultmark;
+        $total['diffs'][] = $diff;
+        if (abs($diff) < 0.005) {
+            $total['exact']++;
+        }
         if ($result->judgescore !== null) {
+            $total['judge'][] = (int) $result->judgescore;
             $judge[] = $result->judgescore . '/' . scorer::JUDGE_MAX . ' ' . s((string) $result->judgereason);
         }
     }
     $table->data[] = [
+        $number,
         html_writer::div(
             s(shorten_text($case->response, 300)),
             'text-break',
@@ -204,6 +317,37 @@ foreach (case_manager::get_cases($session->id) as $case) {
         implode('<br>', $judge),
         isset($casescores[$case->id]) ? format_float($casescores[$case->id], 2) : '-',
     ];
+}
+unset($total);
+foreach ($totals as $split => $total) {
+    if (!$total['cases']) {
+        continue;
+    }
+    $marked = count($total['diffs']);
+    $target = [];
+    if ($marked) {
+        $avgdiff = round(array_sum($total['diffs']) / $marked, 2);
+        $signed = ($avgdiff > 0 ? '+' : '') . format_float($avgdiff, 2, true, true);
+        $target[] = get_string('summary_markdiff', 'tool_promptcoach', $signed);
+        $target[] = get_string('summary_exact', 'tool_promptcoach', ['exact' => $total['exact'], 'marked' => $marked]);
+    }
+    $judgeavg = $total['judge']
+        ? get_string('summary_judge', 'tool_promptcoach', [
+            'score' => format_float(array_sum($total['judge']) / count($total['judge']), 1, true, true),
+            'max' => scorer::JUDGE_MAX,
+        ])
+        : '';
+    $row = new html_table_row([
+        '',
+        get_string('summary_cases', 'tool_promptcoach', $total['cases']),
+        get_string('split_' . $split, 'tool_promptcoach'),
+        '',
+        implode('<br>', $target),
+        $judgeavg,
+        $scores[$split] === null ? '-' : format_float($scores[$split], 2),
+    ]);
+    $row->attributes['class'] = 'table-secondary fw-bold';
+    $table->data[] = $row;
 }
 echo html_writer::table($table);
 echo $OUTPUT->footer();

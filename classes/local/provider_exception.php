@@ -38,6 +38,7 @@ class provider_exception extends \moodle_exception {
      * @param int $httpcode HTTP status, 0 if there was none (connection failure, unreadable reply)
      * @param string $detail what the provider or the exception said
      * @param bool $fatal whether every later call is likely to fail the same way
+     * @param string|null $hint lang string id with advice, instead of the one for the HTTP status
      */
     public function __construct(
         /** @var string */
@@ -48,12 +49,13 @@ class provider_exception extends \moodle_exception {
         public readonly string $detail,
         /** @var bool */
         public readonly bool $fatal,
+        ?string $hint = null,
     ) {
         parent::__construct('err_provider', 'tool_promptcoach', '', [
             'provider' => $provider,
             'code' => $httpcode ?: '-',
             'detail' => $detail,
-            'hint' => get_string(self::hint($httpcode), 'tool_promptcoach'),
+            'hint' => get_string($hint ?? self::hint($httpcode), 'tool_promptcoach'),
         ]);
     }
 

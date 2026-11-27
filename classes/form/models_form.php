@@ -16,6 +16,8 @@
 
 namespace tool_promptcoach\form;
 
+use tool_promptcoach\backend;
+use tool_promptcoach\local\ai_manager_call;
 use tool_promptcoach\provider_finder;
 
 defined('MOODLE_INTERNAL') || die();
@@ -54,6 +56,52 @@ class models_form extends \moodleform {
             [0 => get_string('judgesameascoach', 'tool_promptcoach')] + $providers
         );
         $mform->addHelpButton('judgeid', 'judge', 'tool_promptcoach');
+    }
+
+    /**
+     * Show the default models set by the admin, for users who cannot choose models.
+     *
+     * @param \MoodleQuickForm $mform
+     * @param array $models [coachid, targetid, judgeid or null] from session_manager::default_models()
+     */
+    public static function add_default_models(\MoodleQuickForm $mform, array $models): void {
+        $providers = provider_finder::get_providers();
+        [$coachid, $targetid, $judgeid] = $models;
+        $label = fn(int $id) => s(provider_finder::get_label($providers[$id]));
+        $mform->addElement('static', 'defaultcoach', get_string('coach', 'tool_promptcoach'), $label($coachid));
+        $mform->addElement('static', 'defaulttarget', get_string('targetmodel', 'tool_promptcoach'), $label($targetid));
+        $mform->addElement(
+            'static',
+            'defaultjudge',
+            get_string('judge', 'tool_promptcoach'),
+            $judgeid ? $label($judgeid) : get_string('judgesameascoach', 'tool_promptcoach')
+        );
+        $mform->addElement('static', 'defaultmodelsinfo', '', get_string('defaultmodelsused', 'tool_promptcoach'));
+    }
+
+    /**
+     * Show the local_ai_manager purposes set by the admin, and the AI tools they use for this user.
+     *
+     * @param \MoodleQuickForm $mform
+     */
+    public static function add_ai_manager_purposes(\MoodleQuickForm $mform): void {
+        [$coach, $target, $judge] = backend::purposes();
+        $label = function (string $purpose): string {
+            $tool = backend::purpose_tool($purpose);
+            return s(get_string('purposelabel', 'tool_promptcoach', [
+                'purpose' => ai_manager_call::purpose_name($purpose),
+                'tool' => $tool ? $tool['name'] . ($tool['model'] ? ' (' . $tool['model'] . ')' : '') : '-',
+            ]));
+        };
+        $mform->addElement('static', 'defaultcoach', get_string('coach', 'tool_promptcoach'), $label($coach));
+        $mform->addElement('static', 'defaulttarget', get_string('targetmodel', 'tool_promptcoach'), $label($target));
+        $mform->addElement(
+            'static',
+            'defaultjudge',
+            get_string('judge', 'tool_promptcoach'),
+            $judge ? $label($judge) : get_string('judgesameascoach', 'tool_promptcoach')
+        );
+        $mform->addElement('static', 'defaultmodelsinfo', '', get_string('aimanagerused', 'tool_promptcoach'));
     }
 
     /**

@@ -1,0 +1,7 @@
+auth.json
+node_modules/
+video/
+*.webm
+*.mov
+freeze*.txt
+*.mp4

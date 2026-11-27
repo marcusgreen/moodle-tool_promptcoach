@@ -33,7 +33,7 @@ use tool_promptcoach\local\provider_exception;
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 class evaluator {
-    /** @var \Closure|null Test hook: fn(\qtype_aitext_question $question, \core_ai\provider $provider): forced_question. */
+    /** @var \Closure|null Test hook: fn(\qtype_aitext_question $question, \core_ai\provider|string $provider): forced_question. */
     public static ?\Closure $questionfactory = null;
 
     /** @var int Longest feedback text sent to the judge, in characters. */
@@ -44,7 +44,7 @@ class evaluator {
      *
      * @param \stdClass $session
      * @param \stdClass $iteration
-     * @param \core_ai\provider $target
+     * @param \core_ai\provider|string $target provider instance or local_ai_manager purpose
      * @param llm_client $judge
      * @param \Closure|null $oncall called after each LLM call, with a stage label, for progress
      * @return bool false if the session stopped running part way (cancelled)
@@ -53,7 +53,7 @@ class evaluator {
     public static function evaluate(
         \stdClass $session,
         \stdClass $iteration,
-        \core_ai\provider $target,
+        \core_ai\provider|string $target,
         llm_client $judge,
         ?\Closure $oncall = null
     ): bool {
@@ -171,10 +171,14 @@ class evaluator {
      *
      * @param \stdClass $session
      * @param \stdClass $iteration
-     * @param \core_ai\provider $target
+     * @param \core_ai\provider|string $target provider instance or local_ai_manager purpose
      * @return forced_question
      */
-    private static function make_question(\stdClass $session, \stdClass $iteration, \core_ai\provider $target): forced_question {
+    private static function make_question(
+        \stdClass $session,
+        \stdClass $iteration,
+        \core_ai\provider|string $target
+    ): forced_question {
         global $CFG;
         require_once($CFG->libdir . '/questionlib.php');
         $loaded = question_bank::load_question($session->questionid);
@@ -250,10 +254,11 @@ class evaluator {
         global $DB;
         $text = fn(?string $s) => \core_text::substr(trim(html_to_text((string) $s, 0, false)), 0, self::MAX_JUDGE_TEXT);
         $prompt = get_string('judgeprompt', 'tool_promptcoach', (object) [
+            'aiprompt' => $text($session->origaiprompt) ?: get_string('none'),
             'response' => $text($case->response),
-            'expectedmarks' => format_float($case->expectedfraction * $session->defaultmark, -1),
+            'expectedmarks' => format_float($case->expectedfraction * $session->defaultmark, 2, true, true),
             'expectedfeedback' => $text($case->expectedfeedback) ?: get_string('none'),
-            'actualmarks' => format_float((float) $result->fraction * $session->defaultmark, -1),
+            'actualmarks' => format_float((float) $result->fraction * $session->defaultmark, 2, true, true),
             'actualfeedback' => $text($result->feedback) ?: get_string('none'),
             'maxmark' => format_float($session->defaultmark, -1),
         ]);

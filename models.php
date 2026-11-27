@@ -22,22 +22,25 @@
  * @license    https://www.gnu.org/copyleft/gpl.html GNU GPL v3 or later
  */
 
+// phpcs:ignore moodle.Files.RequireLogin.Missing -- access::setup_page() calls require_login().
 require_once(__DIR__ . '/../../../config.php');
 require_once($CFG->libdir . '/adminlib.php');
 
 use tool_promptcoach\form\models_form;
+use tool_promptcoach\local\access;
 use tool_promptcoach\output\session_page;
 use tool_promptcoach\session_manager;
 
 $id = required_param('id', PARAM_INT);
 
-admin_externalpage_setup('tool_promptcoach');
-require_capability('tool/promptcoach:use', context_system::instance());
-
 $session = $DB->get_record('tool_promptcoach_session', ['id' => $id], '*', MUST_EXIST);
 $returnurl = session_page::url($session);
 $url = new moodle_url('/admin/tool/promptcoach/models.php', ['id' => $session->id]);
-$PAGE->set_url($url);
+access::setup_session_page($session, $url);
+require_capability('tool/promptcoach:choosemodels', context_system::instance());
+if (\tool_promptcoach\backend::session_uses_ai_manager($session)) {
+    redirect($returnurl, get_string('err_aimanagermodels', 'tool_promptcoach'), null, \core\output\notification::NOTIFY_ERROR);
+}
 $PAGE->navbar->add(format_string($session->name), $returnurl);
 $PAGE->navbar->add(get_string('changemodels', 'tool_promptcoach'));
 
@@ -64,6 +67,7 @@ if ($data = $form->get_data()) {
 }
 
 echo $OUTPUT->header();
+echo session_page::back_link();
 echo $OUTPUT->heading(get_string('changemodels', 'tool_promptcoach'));
 echo session_page::summary($session);
 $form->display();

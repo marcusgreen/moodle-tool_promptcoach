@@ -75,6 +75,9 @@ final class session_manager_test extends \advanced_testcase {
         $this->resetAfterTest();
         $this->setAdminUser();
         [$question, $coachid, $targetid] = $this->setup_fixtures();
+        // Users who cannot choose models must use the defaults.
+        set_config('defaultcoachid', $coachid, 'tool_promptcoach');
+        set_config('defaulttargetid', $targetid, 'tool_promptcoach');
         $user = $this->getDataGenerator()->create_user();
         $this->setUser($user);
         $id = session_manager::create('Mine', $question->id, $coachid, $targetid, null, []);
@@ -234,5 +237,121 @@ final class session_manager_test extends \advanced_testcase {
         $this->assertFalse(session_manager::models_changeable($session));
         $this->expectException(\moodle_exception::class);
         session_manager::change_models($session, (int) $session->coachproviderid, (int) $session->targetproviderid, null);
+    }
+
+    /**
+     * Reset deletes iterations and results, keeps cases and models, and sends a done session back to ready.
+     */
+    public function test_reset(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $session = $this->create_session();
+        $iterationid = $this->add_iteration($session);
+        $DB->set_field('tool_promptcoach_session', 'stage', 'Target score reached', ['id' => $session->id]);
+
+        session_manager::reset($session->id);
+        $after = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
+        $this->assertSame(session_manager::STATUS_READY, $after->status);
+        $this->assertNull($after->bestiterationid);
+        $this->assertNull($after->stage);
+        $this->assertEquals($session->targetproviderid, $after->targetproviderid);
+        $this->assertFalse($DB->record_exists('tool_promptcoach_iteration', ['sessionid' => $session->id]));
+        $this->assertFalse($DB->record_exists('tool_promptcoach_result', ['iterationid' => $iterationid]));
+        $this->assertTrue($DB->record_exists('tool_promptcoach_case', ['sessionid' => $session->id]));
+    }
+
+    /**
+     * Only a done session can be reset.
+     */
+    public function test_reset_not_done(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $session = $this->create_session();
+        $iterationid = $this->add_iteration($session);
+        $DB->set_field('tool_promptcoach_session', 'status', session_manager::STATUS_RUNNING, ['id' => $session->id]);
+
+        try {
+            session_manager::reset($session->id);
+            $this->fail('Expected moodle_exception');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('err_notrerunnable', $e->errorcode);
+        }
+        $this->assertTrue($DB->record_exists('tool_promptcoach_iteration', ['id' => $iterationid]));
+    }
+
+    /**
+     * Raising the target on a finished session keeps the iterations and makes it resumable.
+     */
+    public function test_change_settings_resume(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $session = $this->create_session(['target' => 0.4]);
+        $iterationid = $this->add_iteration($session);
+        $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
+
+        $outcome = session_manager::change_settings($session, 'Renamed', ['target' => 0.9, 'holdout' => 50]);
+        $this->assertSame('settingssaved_resume', $outcome);
+        $after = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
+        $this->assertSame('Renamed', $after->name);
+        $this->assertSame(session_manager::STATUS_READY, $after->status);
+        $this->assertEquals($iterationid, $after->bestiterationid);
+        $settings = session_manager::get_settings($after);
+        $this->assertEquals(0.9, $settings['target']);
+        $this->assertSame(50, $settings['holdout']);
+        $this->assertTrue($DB->record_exists('tool_promptcoach_iteration', ['id' => $iterationid]));
+    }
+
+    /**
+     * A change that would still stop the loop leaves a finished session done.
+     */
+    public function test_change_settings_stays_done(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $session = $this->create_session(['target' => 0.4]);
+        $this->add_iteration($session);
+        $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
+
+        $this->assertSame('settingssaved', session_manager::change_settings($session, $session->name, ['target' => 0.45]));
+        $status = $DB->get_field('tool_promptcoach_session', 'status', ['id' => $session->id]);
+        $this->assertSame(session_manager::STATUS_DONE, $status);
+    }
+
+    /**
+     * Changing the repeats deletes the iterations and keeps the cases.
+     */
+    public function test_change_settings_repeats_resets(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $session = $this->create_session();
+        $iterationid = $this->add_iteration($session);
+        $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
+
+        $this->assertSame('settingssaved_reset', session_manager::change_settings($session, $session->name, ['repeats' => 3]));
+        $after = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
+        $this->assertSame(session_manager::STATUS_READY, $after->status);
+        $this->assertNull($after->bestiterationid);
+        $this->assertSame(3, session_manager::get_settings($after)['repeats']);
+        $this->assertFalse($DB->record_exists('tool_promptcoach_iteration', ['id' => $iterationid]));
+        $this->assertTrue($DB->record_exists('tool_promptcoach_case', ['sessionid' => $session->id]));
+    }
+
+    /**
+     * Settings cannot be changed while coaching is running.
+     */
+    public function test_change_settings_busy(): void {
+        global $DB;
+        $this->resetAfterTest();
+        $this->setAdminUser();
+        $session = $this->create_session();
+        $DB->set_field('tool_promptcoach_session', 'status', session_manager::STATUS_RUNNING, ['id' => $session->id]);
+        $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
+
+        $this->expectException(\moodle_exception::class);
+        session_manager::change_settings($session, $session->name, ['target' => 0.5]);
     }
 }

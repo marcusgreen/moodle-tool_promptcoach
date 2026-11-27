@@ -68,5 +68,30 @@ function xmldb_tool_promptcoach_upgrade($oldversion): bool {
         upgrade_plugin_savepoint(true, 2026112600, 'tool', 'promptcoach');
     }
 
+    if ($oldversion < 2026112700) {
+        // Teachers get access through a role, and the capability can now be given per course.
+        \tool_promptcoach\local\role::create();
+
+        upgrade_plugin_savepoint(true, 2026112700, 'tool', 'promptcoach');
+    }
+
+    if ($oldversion < 2026112701) {
+        // Sessions can use local_ai_manager purposes instead of core AI provider instances.
+        $table = new xmldb_table('tool_promptcoach_session');
+        $fields = [
+            new xmldb_field('backend', XMLDB_TYPE_CHAR, '20', null, XMLDB_NOTNULL, null, 'core_ai_subsystem', 'judgeproviderid'),
+            new xmldb_field('coachpurpose', XMLDB_TYPE_CHAR, '50', null, null, null, null, 'backend'),
+            new xmldb_field('targetpurpose', XMLDB_TYPE_CHAR, '50', null, null, null, null, 'coachpurpose'),
+            new xmldb_field('judgepurpose', XMLDB_TYPE_CHAR, '50', null, null, null, null, 'targetpurpose'),
+        ];
+        foreach ($fields as $field) {
+            if (!$dbman->field_exists($table, $field)) {
+                $dbman->add_field($table, $field);
+            }
+        }
+
+        upgrade_plugin_savepoint(true, 2026112701, 'tool', 'promptcoach');
+    }
+
     return true;
 }

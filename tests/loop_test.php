@@ -40,6 +40,9 @@ final class loop_test extends \advanced_testcase {
     /** @var string[] Refine prompts sent to the coach. */
     private array $refineprompts = [];
 
+    /** @var string[] Prompts sent to the judge. */
+    private array $judgeprompts = [];
+
     /** @var int Target model calls made. */
     private int $targetcalls = 0;
 
@@ -108,6 +111,7 @@ final class loop_test extends \advanced_testcase {
         });
         $this->fake_llm(function (string $prompt) use ($rewrite) {
             if (str_contains($prompt, '=== AUTOMATED MARKER ===')) {
+                $this->judgeprompts[] = $prompt;
                 return '{"score": 2, "reason": "Same point."}';
             }
             $this->refineprompts[] = $prompt;
@@ -157,6 +161,11 @@ final class loop_test extends \advanced_testcase {
         $this->assertCount(1, $this->refineprompts);
         $this->assertStringContainsString('That is a nonsense response, zero marks.', $this->refineprompts[0]);
         $this->assertStringNotContainsString('secret holdout', $this->refineprompts[0]);
+
+        // The judge checks feedback rules against the teacher's original instructions, not the rewrite.
+        $this->assertCount(10, $this->judgeprompts);
+        $this->assertStringContainsString('=== MARKING INSTRUCTIONS SET BY THE TEACHER ===', end($this->judgeprompts));
+        $this->assertStringNotContainsString('Be STRICT.', end($this->judgeprompts));
 
         $sent = $DB->get_field_select(
             'tool_promptcoach_result',
@@ -255,5 +264,26 @@ final class loop_test extends \advanced_testcase {
         $this->assertSame(get_string('err_nomarks', 'tool_promptcoach'), reset($errors)->error);
         $iteration = $DB->get_record('tool_promptcoach_iteration', ['sessionid' => $session->id, 'iteration' => 0]);
         $this->assertEqualsWithDelta(0.0, (float) $iteration->trainscore, 1e-6);
+    }
+
+    /**
+     * The target stops the loop only when both the train and the holdout score reach it.
+     */
+    public function test_stop_reason_uses_lower_score(): void {
+        $settings = ['target' => 0.95, 'maxiterations' => 5, 'patience' => 2];
+        $iteration = fn(?float $train, ?float $holdout) => (object) [
+            'iteration' => 0,
+            'trainscore' => $train,
+            'holdoutscore' => $holdout,
+        ];
+
+        $best = $iteration(0.91, 1.0);
+        $this->assertNull(coach_loop::stop_reason([$best], $best, $settings));
+        $best = $iteration(1.0, 0.9);
+        $this->assertNull(coach_loop::stop_reason([$best], $best, $settings));
+        $best = $iteration(0.96, 0.95);
+        $this->assertSame('target', coach_loop::stop_reason([$best], $best, $settings));
+        $best = $iteration(0.96, null);
+        $this->assertSame('target', coach_loop::stop_reason([$best], $best, $settings));
     }
 }

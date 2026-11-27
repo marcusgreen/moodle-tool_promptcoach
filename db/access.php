@@ -25,7 +25,27 @@
 defined('MOODLE_INTERNAL') || die();
 
 $capabilities = [
+    // Coach the prompts of AIText questions in this context. Teachers get it through the
+    // "Prompt coach user" role that the plugin creates, not through an archetype.
     'tool/promptcoach:use' => [
+        'riskbitmask' => RISK_CONFIG | RISK_PERSONAL,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_COURSE,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+    // Choose the coach, target and judge models instead of the defaults set by the admin.
+    'tool/promptcoach:choosemodels' => [
+        'riskbitmask' => RISK_CONFIG,
+        'captype' => 'write',
+        'contextlevel' => CONTEXT_SYSTEM,
+        'archetypes' => [
+            'manager' => CAP_ALLOW,
+        ],
+    ],
+    // See and manage the sessions of all users, not only your own.
+    'tool/promptcoach:manageall' => [
         'riskbitmask' => RISK_CONFIG | RISK_PERSONAL,
         'captype' => 'write',
         'contextlevel' => CONTEXT_SYSTEM,
