@@ -63,6 +63,21 @@ final class provider_call_test extends \advanced_testcase {
     }
 
     /**
+     * A failed response, built for the core version: Moodle 5.1 added the error name before the message.
+     *
+     * @param int $code
+     * @param string $error short error name, such as "Bad request"
+     * @param string $message
+     * @return response_generate_text
+     */
+    private function failure(int $code, string $error, string $message): response_generate_text {
+        if (method_exists(response_generate_text::class, 'get_error')) {
+            return new response_generate_text(false, $code, $error, $message);
+        }
+        return new response_generate_text(false, $code, $message);
+    }
+
+    /**
      * Make processor calls return (or throw) the given outcomes in turn; the last one repeats.
      *
      * @param array $outcomes response_generate_text objects or Throwables
@@ -108,7 +123,7 @@ final class provider_call_test extends \advanced_testcase {
      * A bad API key is fatal at once, keeps its status and says what to check.
      */
     public function test_auth_error_is_fatal(): void {
-        $this->processor([new response_generate_text(false, 401, 'Unauthorized', 'Unable to connect to the AI service.')]);
+        $this->processor([$this->failure(401, 'Unauthorized', 'Unable to connect to the AI service.')]);
         try {
             $this->send();
             $this->fail('Expected provider_exception');
@@ -155,7 +170,7 @@ final class provider_call_test extends \advanced_testcase {
      * A rejected request is not fatal and not retried.
      */
     public function test_request_error_not_fatal(): void {
-        $this->processor([new response_generate_text(false, 400, 'Bad request', 'Prompt too long')]);
+        $this->processor([$this->failure(400, 'Bad request', 'Prompt too long')]);
         try {
             $this->send();
             $this->fail('Expected provider_exception');
@@ -182,8 +197,8 @@ final class provider_call_test extends \advanced_testcase {
 
         // First case: request rejected (stored). Second case: bad key (stops the session).
         $this->processor([
-            new response_generate_text(false, 400, 'Bad request', 'Too long'),
-            new response_generate_text(false, 401, 'Unauthorized', 'Unable to connect'),
+            $this->failure(400, 'Bad request', 'Too long'),
+            $this->failure(401, 'Unauthorized', 'Unable to connect'),
         ]);
         coach_loop::queue($session, $USER->id);
         $this->expectOutputRegex('/HTTP 401/');
