@@ -194,6 +194,8 @@ final class loop_test extends \advanced_testcase {
             'iteration' => 1,
             'from' => format_float((float) $iterations[0]->holdoutscore, 2),
             'to' => format_float(1, 2),
+            'trainfrom' => format_float((float) $iterations[0]->trainscore, 2),
+            'trainto' => format_float(1, 2),
         ]), $outcome);
         $this->assertStringContainsString(get_string('outcome_exact_compare', 'tool_promptcoach', [
             'exact' => 5, 'marked' => 5, 'origexact' => 1, 'origmarked' => 5,

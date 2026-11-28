@@ -39,6 +39,7 @@ use tool_promptcoach\session_manager;
 $id = required_param('id', PARAM_INT);
 $action = optional_param('action', '', PARAM_ALPHA);
 $iterationid = optional_param('iteration', 0, PARAM_INT);
+$onlymismatch = optional_param('mismatch', 0, PARAM_BOOL);
 
 $session = $DB->get_record('tool_promptcoach_session', ['id' => $id], '*', MUST_EXIST);
 $url = new moodle_url('/admin/tool/promptcoach/view.php', ['id' => $session->id]);
@@ -196,10 +197,17 @@ $table->head = [
     get_string('trainscore', 'tool_promptcoach') . $OUTPUT->help_icon('trainscore', 'tool_promptcoach'),
     get_string('holdoutscore', 'tool_promptcoach') . $OUTPUT->help_icon('holdoutscore', 'tool_promptcoach'),
     get_string('rationale', 'tool_promptcoach'),
-    get_string('coachtokens', 'tool_promptcoach'),
 ];
+// Token counts matter to whoever chooses the models and pays for them.
+$showtokens = access::can_choose_models();
+if ($showtokens) {
+    $table->head[] = get_string('coachtokens', 'tool_promptcoach');
+}
 foreach ($iterations as $iteration) {
-    $label = html_writer::link(new moodle_url($url, ['iteration' => $iteration->id]), $iteration->iteration);
+    $label = html_writer::link(
+        new moodle_url($url, ['iteration' => $iteration->id] + ($onlymismatch ? ['mismatch' => 1] : [])),
+        $iteration->iteration
+    );
     if ($iteration->id == $session->bestiterationid) {
         $label .= ' ' . html_writer::span(get_string('best', 'tool_promptcoach'), 'badge bg-success text-bg-success');
     }
@@ -207,13 +215,18 @@ foreach ($iterations as $iteration) {
     if ($iteration->error !== null) {
         $rationale = html_writer::span(get_string('rewritefailed', 'tool_promptcoach', s($iteration->error)), 'text-danger');
     }
-    $row = new html_table_row([
+    $cells = [
         $label,
         $score($iteration->trainscore) . $change($iteration, 'trainscore'),
         $score($iteration->holdoutscore) . $change($iteration, 'holdoutscore'),
         $rationale,
-        $iteration->coachprompttokens === null ? '' : $iteration->coachprompttokens . ' / ' . $iteration->coachcompletiontokens,
-    ]);
+    ];
+    if ($showtokens) {
+        $cells[] = $iteration->coachprompttokens === null
+            ? ''
+            : $iteration->coachprompttokens . ' / ' . $iteration->coachcompletiontokens;
+    }
+    $row = new html_table_row($cells);
     if ($selected && $iteration->id == $selected->id) {
         $row->attributes['class'] = 'table-active';
     }
@@ -255,17 +268,50 @@ if ($selected->iteration == 0) {
     }
 }
 
-$results = [];
-foreach ($DB->get_records('tool_promptcoach_result', ['iterationid' => $selected->id], 'attempt') as $result) {
-    $results[$result->caseid][] = $result;
-}
+$resultsbycase = function (int $iterationid) use ($DB): array {
+    $results = [];
+    foreach ($DB->get_records('tool_promptcoach_result', ['iterationid' => $iterationid], 'attempt') as $result) {
+        $results[$result->caseid][] = $result;
+    }
+    return $results;
+};
+$results = $resultsbycase($selected->id);
+// The original prompt's marks are shown next to a rewrite's, to see which cases it fixed or broke.
+$baselineresults = $baseline && $baseline->id != $selected->id ? $resultsbycase($baseline->id) : null;
 $scores = evaluator::score($session, $selected->id);
 $casescores = $scores['cases'];
 $weights = evaluator::weights();
-$mark = fn(float $fraction) => html_writer::div(get_string('markoutof', 'tool_promptcoach', [
-    'mark' => format_float($fraction * $session->defaultmark, 2, true, true),
-    'max' => format_float($session->defaultmark, -1),
-]), 'fw-bold');
+// A mark, and for the target model's marks whether it is the expected one, with an icon so the
+// colour is not the only sign.
+$mark = function (float $fraction, ?bool $matches = null) use ($session, $OUTPUT): string {
+    $text = get_string('markoutof', 'tool_promptcoach', [
+        'mark' => format_float($fraction * $session->defaultmark, 2, true, true),
+        'max' => format_float($session->defaultmark, -1),
+    ]);
+    if ($matches === null) {
+        return html_writer::div($text, 'fw-bold');
+    }
+    $icon = $matches
+        ? $OUTPUT->pix_icon('i/valid', get_string('markmatches', 'tool_promptcoach'))
+        : $OUTPUT->pix_icon('i/invalid', get_string('markdiffers', 'tool_promptcoach'));
+    return html_writer::div($icon . $text, 'fw-bold ' . ($matches ? 'text-success' : 'text-danger'));
+};
+$matches = fn(\stdClass $result, \stdClass $case) =>
+    abs(((float) $result->fraction - (float) $case->expectedfraction) * $session->defaultmark) < 0.005;
+// The marks of one case's attempts, without the feedback.
+$marksonly = function (array $attempts, \stdClass $case) use ($mark, $matches): string {
+    $marks = [];
+    foreach ($attempts as $result) {
+        if ($result->skipped) {
+            $marks[] = html_writer::span(get_string('notmarked', 'tool_promptcoach'), 'text-muted');
+        } else if ($result->error !== null) {
+            $marks[] = html_writer::span(get_string('error'), 'text-danger');
+        } else {
+            $marks[] = $mark((float) $result->fraction, $matches($result, $case));
+        }
+    }
+    return implode('', $marks);
+};
 $feedback = fn(?string $text) => format_text((string) $text, FORMAT_HTML, ['context' => $PAGE->context]);
 
 $table = new html_table();
@@ -276,6 +322,7 @@ $table->head = [
     get_string('split', 'tool_promptcoach') . $OUTPUT->help_icon('split', 'tool_promptcoach'),
     get_string('expected', 'tool_promptcoach'),
     get_string('targetresult', 'tool_promptcoach'),
+    ...($baselineresults === null ? [] : [get_string('originalprompt', 'tool_promptcoach')]),
     get_string('judgement', 'tool_promptcoach'),
     get_string('casescore', 'tool_promptcoach') . $OUTPUT->help_icon('casescore', 'tool_promptcoach', '', [
         'markweight' => format_float($weights[0] * 100, 0),
@@ -289,10 +336,12 @@ foreach ([case_manager::SPLIT_TRAIN, case_manager::SPLIT_HOLDOUT] as $split) {
     $totals[$split] = ['cases' => 0, 'diffs' => [], 'exact' => 0, 'judge' => []];
 }
 $number = 0;
+$mismatches = 0;
 foreach (case_manager::get_cases($session->id) as $case) {
     $number++;
     $cell = [];
     $judge = [];
+    $mismatch = false;
     $total = &$totals[$case->split];
     $total['cases']++;
     foreach ($results[$case->id] ?? [] as $result) {
@@ -302,18 +351,26 @@ foreach (case_manager::get_cases($session->id) as $case) {
         }
         if ($result->error !== null) {
             $cell[] = html_writer::span(s($result->error), 'text-danger');
+            $mismatch = true;
             continue;
         }
-        $cell[] = $mark((float) $result->fraction) . $feedback($result->feedback);
-        $diff = ((float) $result->fraction - (float) $case->expectedfraction) * $session->defaultmark;
-        $total['diffs'][] = $diff;
-        if (abs($diff) < 0.005) {
+        $exact = $matches($result, $case);
+        $cell[] = $mark((float) $result->fraction, $exact) . $feedback($result->feedback);
+        $total['diffs'][] = ((float) $result->fraction - (float) $case->expectedfraction) * $session->defaultmark;
+        if ($exact) {
             $total['exact']++;
+        } else {
+            $mismatch = true;
         }
         if ($result->judgescore !== null) {
             $total['judge'][] = (int) $result->judgescore;
             $judge[] = $result->judgescore . '/' . scorer::JUDGE_MAX . ' ' . s((string) $result->judgereason);
         }
+    }
+    $mismatches += (int) $mismatch;
+    // The summary rows still count every case, so only the row is left out.
+    if ($onlymismatch && !$mismatch) {
+        continue;
     }
     $table->data[] = [
         $number,
@@ -325,6 +382,7 @@ foreach (case_manager::get_cases($session->id) as $case) {
         get_string('split_' . $case->split, 'tool_promptcoach'),
         $mark((float) $case->expectedfraction) . s((string) $case->expectedfeedback),
         implode('<hr class="my-1">', $cell),
+        ...($baselineresults === null ? [] : [$marksonly($baselineresults[$case->id] ?? [], $case)]),
         implode('<br>', $judge),
         isset($casescores[$case->id]) ? format_float($casescores[$case->id], 2) : '-',
     ];
@@ -354,11 +412,21 @@ foreach ($totals as $split => $total) {
         get_string('split_' . $split, 'tool_promptcoach'),
         '',
         implode('<br>', $target),
+        ...($baselineresults === null ? [] : ['']),
         $judgeavg,
         $scores[$split] === null ? '-' : format_float($scores[$split], 2),
     ]);
     $row->attributes['class'] = 'table-secondary fw-bold';
     $table->data[] = $row;
+}
+$detailurl = new moodle_url($url, ['iteration' => $selected->id]);
+if ($onlymismatch) {
+    echo html_writer::div(html_writer::link($detailurl, get_string('showallcases', 'tool_promptcoach')), 'mb-2');
+} else if ($mismatches) {
+    echo html_writer::div(html_writer::link(
+        new moodle_url($detailurl, ['mismatch' => 1]),
+        get_string('showmismatches', 'tool_promptcoach', $mismatches)
+    ), 'mb-2');
 }
 echo html_writer::table($table);
 echo $OUTPUT->footer();

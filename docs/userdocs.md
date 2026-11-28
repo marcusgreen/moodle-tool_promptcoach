@@ -268,8 +268,8 @@ The session page shows a summary of the session, an outcome box, then two tables
 Once coaching has stopped, the **Outcome** box says in plain words:
 
 - why the coaching stopped (for example *Target score reached*),
-- which iteration is best, and its score on unseen cases (or on coached cases, if there are no
-  unseen cases) compared
+- which iteration is best, and its scores on unseen and on coached cases (only coached, if there
+  are no unseen cases) compared
   with the original prompt's; if no rewrite beat the original, it says so, and whether the
   original already reaches the target score,
 - how often the target model gave exactly the expected mark with the best prompt, compared with the
@@ -286,7 +286,7 @@ One row per iteration:
 | **Score on coached cases** | Average case score on the coached cases. Shows how well the prompt fits the cases it was tuned on. |
 | **Score on unseen cases** | Average case score on the unseen cases. Shows how well the prompt works on responses the coach never saw. The best iteration is the one with the highest score on unseen cases, with the score on coached cases as tiebreak. |
 | **Coach's rationale** | What the coach changed and why. |
-| **Coach tokens (in / out)** | Tokens used by the coach's rewrite in this iteration. This does not include the target model's or the judge's calls. |
+| **Coach tokens (in / out)** | Tokens used by the coach's rewrite in this iteration. This does not include the target model's or the judge's calls. Shown only to users who can choose models. |
 
 A dash means there is no score: the session has no unseen cases, or the iteration failed. For
 later iterations, the change from the original prompt's score is shown in brackets, for example
@@ -313,7 +313,8 @@ For the selected iteration (the best one by default) you see:
 | **Response** | The test response. |
 | **Group** | Coached or unseen. |
 | **Expected** | The expected mark and feedback. |
-| **Target model** | The mark and feedback the target model gave, once per repeat. Responses outside the question's word limits are not marked, as in AIText, and show *Not marked*. |
+| **Target model** | The mark and feedback the target model gave, once per repeat. A mark is green with a tick when it is the expected mark, red with a cross when it is not. Responses outside the question's word limits are not marked, as in AIText, and show *Not marked*. |
+| **Original prompt** | For a rewrite, the marks the target model gave this case with the original prompt, so you can see which cases the rewrite fixed or broke. |
 | **Feedback judgement** | The judge's score (0 to 2) and reason for each attempt. |
 | **Case score** | How closely the target model matched the expected mark and feedback, from 0 to 1. |
 
@@ -328,6 +329,10 @@ The table ends with a **summary row for each group**:
 - **Group score**: the iteration's score on the coached or on the unseen cases.
 
 Marks are shown to two decimal places.
+
+To find the problems quickly, choose **Show only the cases where the target model did not give the
+expected mark** above the table. It shows the cases with at least one wrong mark or failed attempt,
+and stays on when you select another iteration. The summary rows still count every case.
 
 ## Step 5: Save the improved prompt
 

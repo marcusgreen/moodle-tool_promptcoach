@@ -279,6 +279,9 @@ class session_page {
                 'iteration' => $best->iteration,
                 'from' => $score($baseline->{$split . 'score'}),
                 'to' => $score($best->{$split . 'score'}),
+                // The score on coached cases breaks ties, so it is shown with the score on unseen cases.
+                'trainfrom' => $score($baseline->trainscore),
+                'trainto' => $score($best->trainscore),
             ]);
         }
 
