@@ -498,6 +498,7 @@ class session_manager {
      * @param int $count responses to generate, 0 for none
      * @param bool $import also import the question's sample responses not imported yet
      * @param int $userid user the task runs as
+     * @param string[] $categories kinds of response to generate; empty for all
      */
     public static function queue_generation(
         \stdClass $session,
