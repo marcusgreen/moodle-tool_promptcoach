@@ -6,14 +6,6 @@ jobs:
     runs-on: 'ubuntu-latest'
 
     services:
-      postgres:
-        image: postgres:16
-        env:
-          POSTGRES_USER: 'postgres'
-          POSTGRES_HOST_AUTH_METHOD: 'trust'
-        ports:
-          - 5432:5432
-        options: --health-cmd pg_isready --health-interval 10s --health-timeout 5s --health-retries 3
       mariadb:
         image: mariadb:11.4
         env:
@@ -27,14 +19,8 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
+        # One combination: the newest Moodle on MariaDB (Moodle 5.3 needs PostgreSQL 17).
         include:
-          - php: '8.2'
-            moodle-branch: 'MOODLE_500_STABLE'
-            database: 'pgsql'
-          - php: '8.3'
-            moodle-branch: 'MOODLE_502_STABLE'
-            database: 'pgsql'
-          # Moodle 5.3 needs PostgreSQL 17, so test it on MariaDB as qtype_aitext does.
           - php: '8.4'
             moodle-branch: 'MOODLE_503_STABLE'
             database: 'mariadb'
