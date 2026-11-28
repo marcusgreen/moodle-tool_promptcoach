@@ -100,9 +100,10 @@ class setup_form extends \moodleform {
             $range(1, session_manager::MAX_ITERATIONS)
         );
         $mform->setDefault('maxiterations', $settings['maxiterations']);
+        // Entered as a percentage, stored from 0 to 1: see target_from_form().
         $mform->addElement('text', 'target', get_string('target', 'tool_promptcoach'), ['size' => 5]);
         $mform->setType('target', PARAM_FLOAT);
-        $mform->setDefault('target', $settings['target']);
+        $mform->setDefault('target', format_float($settings['target'] * 100, -1));
         $mform->addHelpButton('target', 'target', 'tool_promptcoach');
         $mform->addElement('select', 'patience', get_string('patience', 'tool_promptcoach'), $range(1, 5));
         $mform->setDefault('patience', $settings['patience']);
@@ -130,10 +131,32 @@ class setup_form extends \moodleform {
      * @return array errors
      */
     public static function validate_target(array $data): array {
-        if ((float) $data['target'] <= 0 || (float) $data['target'] > 1) {
+        if ((float) $data['target'] <= 0 || (float) $data['target'] > 100) {
             return ['target' => get_string('err_target', 'tool_promptcoach')];
         }
         return [];
+    }
+
+    /**
+     * Turn the target score entered as a percentage into the stored value from 0 to 1.
+     *
+     * @param \stdClass|null $data submitted form data
+     * @return \stdClass|null
+     */
+    public static function target_from_form(?\stdClass $data): ?\stdClass {
+        if ($data && isset($data->target)) {
+            $data->target = (float) $data->target / 100;
+        }
+        return $data;
+    }
+
+    /**
+     * Submitted data, with the target score from 0 to 1.
+     *
+     * @return \stdClass|null
+     */
+    public function get_data() {
+        return self::target_from_form(parent::get_data());
     }
 
     /**

@@ -446,7 +446,7 @@ class session_page {
         if ($busy || !$best || !$baseline) {
             return '';
         }
-        $score = fn(?string $value) => $value === null ? '-' : format_float((float) $value, 2);
+        $score = fn(?string $value) => self::percent($value);
         $paragraphs = [];
         if ($session->status === session_manager::STATUS_DONE && $session->stage) {
             $paragraphs[] = html_writer::tag('strong', s($session->stage));
@@ -489,6 +489,28 @@ class session_page {
     }
 
     /**
+     * A score from 0 to 1 as a whole percentage, or a dash for no score.
+     *
+     * @param float|string|null $score
+     * @return string
+     */
+    public static function percent(float|string|null $score): string {
+        return $score === null ? '-' : format_float((float) $score * 100, 0) . '%';
+    }
+
+    /**
+     * The change between two scores from 0 to 1, in percentage points, such as "(+22)".
+     *
+     * @param float|string $to
+     * @param float|string $from
+     * @return string HTML
+     */
+    public static function change(float|string $to, float|string $from): string {
+        $points = (int) round(((float) $to - (float) $from) * 100);
+        return html_writer::span('(' . ($points > 0 ? '+' : '') . $points . ')', 'text-muted small');
+    }
+
+    /**
      * The best round's score, with its change from the original prompt's.
      *
      * The score on unseen cases is used, or the score on coached cases for a session without unseen cases.
@@ -502,10 +524,9 @@ class session_page {
             return '-';
         }
         $field = $best->holdoutscore !== null ? 'holdoutscore' : 'trainscore';
-        $html = format_float((float) $best->$field, 2);
+        $html = self::percent($best->$field);
         if ($baseline && $baseline->id != $best->id && $baseline->$field !== null) {
-            $diff = round((float) $best->$field - (float) $baseline->$field, 2);
-            $html .= ' ' . html_writer::span('(' . ($diff > 0 ? '+' : '') . format_float($diff, 2) . ')', 'text-muted small');
+            $html .= ' ' . self::change($best->$field, $baseline->$field);
         }
         return $html;
     }

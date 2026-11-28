@@ -178,15 +178,14 @@ if (!$iterations) {
 
 echo session_page::outcome($session, $iterations);
 
-$score = fn(?string $value) => $value === null ? '-' : format_float((float) $value, 2);
+$score = fn(?string $value) => session_page::percent($value);
 // Change of a score from the original prompt's, for the later iterations.
 $baseline = current(array_filter($iterations, fn($iteration) => $iteration->iteration == 0)) ?: null;
 $change = function (\stdClass $iteration, string $field) use ($baseline): string {
     if (!$baseline || $iteration->iteration == 0 || $iteration->$field === null || $baseline->$field === null) {
         return '';
     }
-    $diff = round((float) $iteration->$field - (float) $baseline->$field, 2);
-    return ' ' . html_writer::span('(' . ($diff > 0 ? '+' : '') . format_float($diff, 2) . ')', 'text-muted small');
+    return ' ' . session_page::change($iteration->$field, $baseline->$field);
 };
 
 // Iterations.
@@ -387,7 +386,7 @@ foreach (case_manager::get_cases($session->id) as $case) {
         implode('<hr class="my-1">', $cell),
         ...($baselineresults === null ? [] : [$marksonly($baselineresults[$case->id] ?? [], $case)]),
         implode('<br>', $judge),
-        isset($casescores[$case->id]) ? format_float($casescores[$case->id], 2) : '-',
+        session_page::percent($casescores[$case->id] ?? null),
     ];
 }
 unset($total);
@@ -417,7 +416,7 @@ foreach ($totals as $split => $total) {
         implode('<br>', $target),
         ...($baselineresults === null ? [] : ['']),
         $judgeavg,
-        $scores[$split] === null ? '-' : format_float($scores[$split], 2),
+        session_page::percent($scores[$split]),
     ]);
     $row->attributes['class'] = 'table-secondary fw-bold';
     $table->data[] = $row;

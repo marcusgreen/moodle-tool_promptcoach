@@ -117,9 +117,20 @@ final class session_page_test extends \basic_testcase {
         $this->assertSame('-', session_page::best_score(null, null));
         $this->assertSame('-', session_page::best_score($round(1, null, null), null));
         $html = session_page::best_score($round(2, '0.9', '0.8'), $round(1, '0.5', '0.6'));
-        $this->assertStringStartsWith('0.80 ', $html);
-        $this->assertStringContainsString('(+0.20)', $html);
-        $this->assertSame('0.70', session_page::best_score($round(1, '0.7', null), $round(1, '0.7', null)));
+        $this->assertStringStartsWith('80% ', $html);
+        $this->assertStringContainsString('(+20)', $html);
+        $this->assertSame('70%', session_page::best_score($round(1, '0.7', null), $round(1, '0.7', null)));
+    }
+
+    /**
+     * Scores are whole percentages and changes are percentage points.
+     */
+    public function test_percent_and_change(): void {
+        $this->assertSame('-', session_page::percent(null));
+        $this->assertSame('86%', session_page::percent('0.857'));
+        $this->assertSame('100%', session_page::percent(1.0));
+        $this->assertStringContainsString('(-5)', session_page::change('0.80', '0.85'));
+        $this->assertStringContainsString('(0)', session_page::change(0.5, 0.5));
     }
 
     /**
@@ -138,5 +149,18 @@ final class session_page_test extends \basic_testcase {
             get_string('waitingforcron', 'tool_promptcoach', 10),
             session_page::waiting_notice($session(session_manager::STATUS_GENERATING, 601))
         );
+    }
+
+    /**
+     * The target score is entered as a percentage and stored from 0 to 1.
+     */
+    public function test_target_from_form(): void {
+        global $CFG;
+        require_once($CFG->libdir . '/formslib.php');
+        $this->assertEqualsWithDelta(0.9, form\setup_form::target_from_form((object) ['target' => 90])->target, 1e-9);
+        $this->assertNull(form\setup_form::target_from_form(null));
+        $this->assertSame([], form\setup_form::validate_target(['target' => 100]));
+        $this->assertArrayHasKey('target', form\setup_form::validate_target(['target' => 101]));
+        $this->assertArrayHasKey('target', form\setup_form::validate_target(['target' => 0]));
     }
 }

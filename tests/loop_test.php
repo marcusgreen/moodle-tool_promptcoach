@@ -205,10 +205,10 @@ final class loop_test extends \advanced_testcase {
         $this->assertStringContainsString(get_string('stop_target', 'tool_promptcoach'), $outcome);
         $this->assertStringContainsString(get_string('outcome_best_holdout', 'tool_promptcoach', [
             'iteration' => 1,
-            'from' => format_float((float) $iterations[0]->holdoutscore, 2),
-            'to' => format_float(1, 2),
-            'trainfrom' => format_float((float) $iterations[0]->trainscore, 2),
-            'trainto' => format_float(1, 2),
+            'from' => output\session_page::percent($iterations[0]->holdoutscore),
+            'to' => '100%',
+            'trainfrom' => output\session_page::percent($iterations[0]->trainscore),
+            'trainto' => '100%',
         ]), $outcome);
         $this->assertStringContainsString(get_string('outcome_exact_compare', 'tool_promptcoach', [
             'exact' => 5, 'marked' => 5, 'origexact' => 1, 'origmarked' => 5,

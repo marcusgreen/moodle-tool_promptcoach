@@ -78,4 +78,13 @@ class settings_form extends \moodleform {
     public function validation($data, $files): array {
         return parent::validation($data, $files) + setup_form::validate_target($data);
     }
+
+    /**
+     * Submitted data, with the target score from 0 to 1.
+     *
+     * @return \stdClass|null
+     */
+    public function get_data() {
+        return setup_form::target_from_form(parent::get_data());
+    }
 }

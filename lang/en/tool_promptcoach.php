@@ -43,7 +43,7 @@ $string['backend_coreai'] = 'Moodle AI subsystem';
 $string['backend_desc'] = 'Where new sessions send their requests. With the Moodle AI subsystem, the coach, target and judge are AI provider instances. With the AI manager, they are AI manager purposes, as in AIText and AI feedback for assignments. Existing sessions keep the backend they were created with.';
 $string['best'] = 'Best';
 $string['bestscore'] = 'Best score';
-$string['bestscore_help'] = 'The best round\'s score on unseen cases (on coached cases, if the session has none), from 0 to 1. In brackets: the change from the original prompt\'s score.';
+$string['bestscore_help'] = 'The best round\'s score on unseen cases (on coached cases, if the session has none). In brackets: the change from the original prompt\'s score, in percentage points.';
 $string['by_coach'] = 'Coach';
 $string['by_human'] = 'Checked';
 $string['by_pending'] = 'Needs a mark';
@@ -56,14 +56,14 @@ $string['casesaccepted'] = 'The coach\'s marks and feedback of {$a} cases were a
 $string['casesaved'] = 'Case saved.';
 $string['casesconfirmed_splits'] = 'Cases confirmed. No case was in the unseen group, so about {$a}% of them were moved there.';
 $string['casescore'] = 'Case score';
-$string['casescore_help'] = 'How closely the target model\'s marking of this case matches the expected mark and feedback, from 0 (no match) to 1 (perfect match).
+$string['casescore_help'] = 'How closely the target model\'s marking of this case matches the expected mark and feedback, from 0% (no match) to 100% (perfect match).
 
 For each attempt:
 
 * Mark accuracy ({$a->markweight}% of the score): 1 minus the difference between the target model\'s mark and the expected mark, as a fraction of the maximum mark.
 * Feedback match ({$a->feedbackweight}% of the score): the judge\'s verdict on the target model\'s feedback. Same judgement and key points = 1, partly matches = 0.5, contradicts = 0.
 
-The attempts are averaged. With repeats, inconsistent marks are penalised: {$a->sdweight} × the standard deviation of the marks (as fractions) is subtracted. An attempt that failed counts as 0. The result is limited to 0..1.
+The attempts are averaged. With repeats, inconsistent marks are penalised: {$a->sdweight} × the standard deviation of the marks (as fractions) is subtracted. An attempt that failed counts as 0. The result is limited to 0% to 100%.
 
 The scores of a round on coached and on unseen cases are the averages of its case scores. The weights are set in the plugin settings.';
 $string['casesdeleted'] = '{$a} cases deleted.';
@@ -148,7 +148,7 @@ $string['err_rewritetoolong'] = 'The coach returned a prompt longer than the max
 $string['err_samemodel'] = 'The target model must be a different provider instance from the coach.';
 $string['err_samepurposetool'] = 'The coach purpose ({$a->coach}) and the target purpose ({$a->target}) use the same AI tool. Assign different AI tools to them in the AI manager.';
 $string['err_settingsbusy'] = 'The settings cannot be changed while cases are being generated or coaching is queued or running.';
-$string['err_target'] = 'The target must be more than 0 and at most 1.';
+$string['err_target'] = 'The target must be more than 0% and at most 100%.';
 $string['err_toomanycalls'] = 'The estimated number of AI calls is above the limit of {$a->max}. Remove cases, or lower the repeats or maximum rounds.';
 $string['estimatedcalls'] = 'Estimated AI calls';
 $string['exampleline'] = 'Response: {$a->response}
@@ -210,7 +210,7 @@ $string['hint_unexpected'] = 'The provider could not be reached or sent a reply 
 $string['holdout'] = 'Unseen cases %';
 $string['holdout_help'] = 'Share of the cases kept hidden from the coach. The best prompt is chosen by its score on these unseen cases, which guards against a prompt that only fits the cases the coach saw. Your own examples and locked cases keep their group.';
 $string['holdoutscore'] = 'Score on unseen cases';
-$string['holdoutscore_help'] = 'The average case score (0 to 1) on the unseen cases, which the coach never sees. It shows how well the prompt works on responses it was not tuned on. The best round is the one with the highest score on unseen cases, with the score on coached cases as tiebreak. Coaching stops when both scores reach the target score. With only a few unseen cases this score can jump a lot between rounds. A dash means there is no score: the session has no unseen cases or the round failed.';
+$string['holdoutscore_help'] = 'The average case score (0% to 100%) on the unseen cases, which the coach never sees. It shows how well the prompt works on responses it was not tuned on. The best round is the one with the highest score on unseen cases, with the score on coached cases as tiebreak. Coaching stops when both scores reach the target score. With only a few unseen cases this score can jump a lot between rounds. In brackets: the change from the original prompt\'s score, in percentage points. A dash means there is no score: the session has no unseen cases or the round failed.';
 $string['importprompt'] = 'You are an experienced examiner helping to test an automated marking prompt.
 
 Mark each numbered student response to the question below. Give the mark you would award following the mark scheme (from 0 to {$a->maxmark}), the feedback you would give the student, and one category from: {$a->categories}. Write feedback in the same style and length as the examples. Your feedback must follow every rule in the marking instructions about what feedback may or may not contain, for example not giving away the answer.
@@ -478,8 +478,8 @@ $string['summary_cases'] = 'Summary of {$a} cases';
 $string['summary_exact'] = 'Expected mark given in {$a->exact} of {$a->marked} attempts';
 $string['summary_judge'] = 'Average {$a->score}/{$a->max}';
 $string['summary_markdiff'] = 'Average difference from expected: {$a} marks';
-$string['target'] = 'Target score';
-$string['target_help'] = 'Stop when both the score on coached cases and the score on unseen cases reach this value (0 to 1). A score of 1 means every mark and every piece of feedback matched.';
+$string['target'] = 'Target score (%)';
+$string['target_help'] = 'Stop when both the score on coached cases and the score on unseen cases reach this percentage. 100% means every mark and every piece of feedback matched.';
 $string['targetmodel'] = 'Target model';
 $string['targetmodel_help'] = 'The smaller AI model the prompt is being tuned for. It marks each case exactly as AIText would.';
 $string['targetpurpose_desc'] = 'The purpose the target model marks with. Use the purpose AIText uses, normally Feedback, so the prompt is tuned for the model that marks your students.';
@@ -493,7 +493,7 @@ $string['tokensused'] = 'Tokens used';
 $string['tokensused_value'] = '{$a->in} in, {$a->out} out, by the target model and the coach (the judge does not report tokens)';
 $string['toomanycalls_detail'] = 'Estimated calls: {$a->calls}, from {$a->cases} cases, {$a->repeats} repeats and up to {$a->maxiterations} rounds.';
 $string['trainscore'] = 'Score on coached cases';
-$string['trainscore_help'] = 'The average case score (0 to 1) on the coached cases. The coach sees these cases, with the expected and the target model\'s marks and feedback, and rewrites the prompt to improve them, so this score shows how well the prompt fits the cases it was tuned on. It breaks ties when two rounds have the same score on unseen cases, and coaching stops only when both scores reach the target score. A score on coached cases much higher than on unseen cases suggests the prompt fits the coached cases but not responses in general. A dash means the round failed and has no score.';
+$string['trainscore_help'] = 'The average case score (0% to 100%) on the coached cases. The coach sees these cases, with the expected and the target model\'s marks and feedback, and rewrites the prompt to improve them, so this score shows how well the prompt fits the cases it was tuned on. It breaks ties when two rounds have the same score on unseen cases, and coaching stops only when both scores reach the target score. A score on coached cases much higher than on unseen cases suggests the prompt fits the coached cases but not responses in general. A dash means the round failed and has no score.';
 $string['tuneprompt'] = 'Tune prompt with Prompt coach';
 $string['tuneprompt_desc'] = 'Opens in a new tab. Prompt coach uses the last saved version of this question, so save your changes first.';
 $string['upto'] = 'Up to {$a}';

@@ -47,7 +47,7 @@ $string['backend_coreai'] = 'Moodle-KI-Subsystem';
 $string['backend_desc'] = 'Wohin neue Sitzungen ihre Anfragen senden. Mit dem Moodle-KI-Subsystem sind Coach, Ziel und Bewerter KI-Anbieterinstanzen. Mit dem KI-Manager sind es Einsatzzwecke des KI-Managers, wie bei AIText und KI-Feedback für Aufgaben. Bestehende Sitzungen behalten ihr Backend.';
 $string['best'] = 'Beste';
 $string['bestscore'] = 'Bester Wert';
-$string['bestscore_help'] = 'Der Wert der besten Runde auf ungesehenen Fällen (auf gecoachten Fällen, wenn die Sitzung keine hat), von 0 bis 1. In Klammern: die Änderung gegenüber dem Wert des ursprünglichen Prompts.';
+$string['bestscore_help'] = 'Der Wert der besten Runde auf ungesehenen Fällen (auf gecoachten Fällen, wenn die Sitzung keine hat). In Klammern: die Änderung gegenüber dem Wert des ursprünglichen Prompts, in Prozentpunkten.';
 $string['by_coach'] = 'Coach';
 $string['by_human'] = 'Geprüft';
 $string['by_pending'] = 'Bewertung fehlt';
@@ -60,14 +60,14 @@ $string['casesaccepted'] = 'Bewertung und Feedback des Coaches wurden für {$a} 
 $string['casesaved'] = 'Fall gespeichert.';
 $string['casesconfirmed_splits'] = 'Fälle bestätigt. Kein Fall war in der Gruppe der ungesehenen Fälle, daher wurden etwa {$a} % dorthin verschoben.';
 $string['casescore'] = 'Fallwert';
-$string['casescore_help'] = 'Wie genau die Bewertung dieses Falls durch das Zielmodell mit der erwarteten Bewertung und dem erwarteten Feedback übereinstimmt, von 0 (keine Übereinstimmung) bis 1 (perfekte Übereinstimmung).
+$string['casescore_help'] = 'Wie genau die Bewertung dieses Falls durch das Zielmodell mit der erwarteten Bewertung und dem erwarteten Feedback übereinstimmt, von 0 % (keine Übereinstimmung) bis 100 % (perfekte Übereinstimmung).
 
 Für jeden Versuch:
 
 * Genauigkeit der Bewertung ({$a->markweight} % des Werts): 1 minus die Differenz zwischen der Bewertung des Zielmodells und der erwarteten Bewertung, als Anteil der Höchstpunktzahl.
 * Übereinstimmung des Feedbacks ({$a->feedbackweight} % des Werts): das Urteil des Richters über das Feedback des Zielmodells. Gleiche Beurteilung und gleiche Kernpunkte = 1, teilweise Übereinstimmung = 0,5, Widerspruch = 0.
 
-Die Versuche werden gemittelt. Bei Wiederholungen werden uneinheitliche Bewertungen bestraft: {$a->sdweight} × die Standardabweichung der Bewertungen (als Anteile) wird abgezogen. Ein fehlgeschlagener Versuch zählt als 0. Das Ergebnis liegt zwischen 0 und 1.
+Die Versuche werden gemittelt. Bei Wiederholungen werden uneinheitliche Bewertungen bestraft: {$a->sdweight} × die Standardabweichung der Bewertungen (als Anteile) wird abgezogen. Ein fehlgeschlagener Versuch zählt als 0. Das Ergebnis liegt zwischen 0 % und 100 %.
 
 Die Werte einer Runde auf gecoachten und auf ungesehenen Fällen sind die Mittelwerte ihrer Fallwerte. Die Gewichte werden in den Plugin-Einstellungen festgelegt.';
 $string['casesdeleted'] = '{$a} Fälle gelöscht.';
@@ -152,7 +152,7 @@ $string['err_rewritetoolong'] = 'Der Coach hat einen Prompt zurückgegeben, der 
 $string['err_samemodel'] = 'Das Zielmodell muss eine andere Anbieterinstanz als der Coach sein.';
 $string['err_samepurposetool'] = 'Der Einsatzzweck des Coaches ({$a->coach}) und der des Ziels ({$a->target}) verwenden dasselbe KI-Tool. Weisen Sie ihnen im KI-Manager verschiedene KI-Tools zu.';
 $string['err_settingsbusy'] = 'Die Einstellungen können nicht geändert werden, während Fälle erzeugt werden oder das Coaching eingereiht ist oder läuft.';
-$string['err_target'] = 'Der Zielwert muss größer als 0 und höchstens 1 sein.';
+$string['err_target'] = 'Der Zielwert muss größer als 0 % und höchstens 100 % sein.';
 $string['err_toomanycalls'] = 'Die geschätzte Zahl der KI-Aufrufe liegt über dem Limit von {$a->max}. Entfernen Sie Fälle oder verringern Sie die Wiederholungen oder die maximalen Runden.';
 $string['estimatedcalls'] = 'Geschätzte KI-Aufrufe';
 $string['expected'] = 'Erwartet';
@@ -177,7 +177,7 @@ $string['hint_unexpected'] = 'Der Anbieter war nicht erreichbar oder hat eine un
 $string['holdout'] = 'Ungesehene Fälle %';
 $string['holdout_help'] = 'Anteil der Fälle, die dem Coach verborgen bleiben. Der beste Prompt wird nach seinem Wert auf diesen ungesehenen Fällen gewählt. Das schützt vor einem Prompt, der nur zu den Fällen passt, die der Coach gesehen hat. Eigene Beispiele und gesperrte Fälle behalten ihre Gruppe.';
 $string['holdoutscore'] = 'Wert auf ungesehenen Fällen';
-$string['holdoutscore_help'] = 'Der durchschnittliche Fallwert (0 bis 1) auf den ungesehenen Fällen, die der Coach nie sieht. Er zeigt, wie gut der Prompt bei Antworten funktioniert, auf die er nicht abgestimmt wurde. Die beste Runde ist die mit dem höchsten Wert auf ungesehenen Fällen, bei Gleichstand entscheidet der Wert auf gecoachten Fällen. Das Coaching endet, wenn beide Werte den Zielwert erreichen. Bei wenigen ungesehenen Fällen kann dieser Wert zwischen Runden stark schwanken. Ein Strich bedeutet, dass es keinen Wert gibt: Die Sitzung hat keine ungesehenen Fälle oder die Runde ist fehlgeschlagen.';
+$string['holdoutscore_help'] = 'Der durchschnittliche Fallwert (0 % bis 100 %) auf den ungesehenen Fällen, die der Coach nie sieht. Er zeigt, wie gut der Prompt bei Antworten funktioniert, auf die er nicht abgestimmt wurde. Die beste Runde ist die mit dem höchsten Wert auf ungesehenen Fällen, bei Gleichstand entscheidet der Wert auf gecoachten Fällen. Das Coaching endet, wenn beide Werte den Zielwert erreichen. Bei wenigen ungesehenen Fällen kann dieser Wert zwischen Runden stark schwanken. In Klammern: die Änderung gegenüber dem Wert des ursprünglichen Prompts, in Prozentpunkten. Ein Strich bedeutet, dass es keinen Wert gibt: Die Sitzung hat keine ungesehenen Fälle oder die Runde ist fehlgeschlagen.';
 $string['importsamples'] = 'Auch die {$a} Beispielantworten der Frage bewerten';
 $string['intro'] = 'Der Prompt-Coach stimmt den Bewertungsprompt einer AIText-Frage so ab, dass ein kleineres, günstigeres KI-Modell so bewertet, wie Sie es erwarten.';
 $string['iteration'] = 'Runde';
@@ -342,8 +342,8 @@ $string['summary_cases'] = 'Zusammenfassung von {$a} Fällen';
 $string['summary_exact'] = 'Erwartete Punktzahl in {$a->exact} von {$a->marked} Versuchen';
 $string['summary_judge'] = 'Durchschnitt {$a->score}/{$a->max}';
 $string['summary_markdiff'] = 'Durchschnittliche Abweichung vom Erwartungswert: {$a} Punkte';
-$string['target'] = 'Zielwert';
-$string['target_help'] = 'Anhalten, wenn sowohl der Wert auf gecoachten als auch der Wert auf ungesehenen Fällen diesen Betrag erreichen (0 bis 1). Ein Wert von 1 bedeutet, dass jede Bewertung und jedes Feedback übereinstimmten.';
+$string['target'] = 'Zielwert (%)';
+$string['target_help'] = 'Anhalten, wenn sowohl der Wert auf gecoachten als auch der Wert auf ungesehenen Fällen diesen Prozentsatz erreichen. 100 % bedeutet, dass jede Bewertung und jedes Feedback übereinstimmten.';
 $string['targetmodel'] = 'Zielmodell';
 $string['targetmodel_help'] = 'Das kleinere KI-Modell, für das der Prompt abgestimmt wird. Es bewertet jeden Fall genau wie AIText.';
 $string['targetpurpose_desc'] = 'Der Einsatzzweck, mit dem das Zielmodell bewertet. Verwenden Sie den Einsatzzweck von AIText, normalerweise Feedback, damit der Prompt für das Modell optimiert wird, das Ihre Lernenden bewertet.';
@@ -357,7 +357,7 @@ $string['tokensused'] = 'Verbrauchte Tokens';
 $string['tokensused_value'] = '{$a->in} Eingabe, {$a->out} Ausgabe, durch Zielmodell und Coach (der Richter meldet keine Tokens)';
 $string['toomanycalls_detail'] = 'Geschätzte Aufrufe: {$a->calls}, aus {$a->cases} Fällen, {$a->repeats} Wiederholungen und bis zu {$a->maxiterations} Runden.';
 $string['trainscore'] = 'Wert auf gecoachten Fällen';
-$string['trainscore_help'] = 'Der durchschnittliche Fallwert (0 bis 1) auf den gecoachten Fällen. Der Coach sieht diese Fälle mit den erwarteten und den vom Zielmodell vergebenen Punkten und Feedbacks und schreibt den Prompt um, um sie zu verbessern. Dieser Wert zeigt also, wie gut der Prompt zu den Fällen passt, auf die er abgestimmt wurde. Er entscheidet bei Gleichstand des Werts auf ungesehenen Fällen, und das Coaching endet erst, wenn beide Werte den Zielwert erreichen. Ist der Wert auf gecoachten Fällen deutlich höher als auf ungesehenen, passt der Prompt vermutlich zu den gecoachten Fällen, aber nicht zu Antworten im Allgemeinen. Ein Strich bedeutet, dass die Runde fehlgeschlagen ist und keinen Wert hat.';
+$string['trainscore_help'] = 'Der durchschnittliche Fallwert (0 % bis 100 %) auf den gecoachten Fällen. Der Coach sieht diese Fälle mit den erwarteten und den vom Zielmodell vergebenen Punkten und Feedbacks und schreibt den Prompt um, um sie zu verbessern. Dieser Wert zeigt also, wie gut der Prompt zu den Fällen passt, auf die er abgestimmt wurde. Er entscheidet bei Gleichstand des Werts auf ungesehenen Fällen, und das Coaching endet erst, wenn beide Werte den Zielwert erreichen. Ist der Wert auf gecoachten Fällen deutlich höher als auf ungesehenen, passt der Prompt vermutlich zu den gecoachten Fällen, aber nicht zu Antworten im Allgemeinen. Ein Strich bedeutet, dass die Runde fehlgeschlagen ist und keinen Wert hat.';
 $string['tuneprompt'] = 'Prompt mit Prompt Coach optimieren';
 $string['tuneprompt_desc'] = 'Öffnet sich in einem neuen Tab. Prompt Coach verwendet die zuletzt gespeicherte Version dieser Frage, speichern Sie Ihre Änderungen also vorher.';
 $string['upto'] = 'Bis zu {$a}';

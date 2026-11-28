@@ -140,7 +140,7 @@ Open **Coaching settings** to change how the coaching runs. The defaults suit mo
 | Setting | Default | What it does |
 |---|---|---|
 | **Maximum rounds** | 5 | The most rewrites the coach may try. |
-| **Target score** | 0.9 | Coaching stops when both the best prompt's score on coached cases and its score on unseen cases reach this value (0 to 1). 1 means every mark and every piece of feedback matched. |
+| **Target score (%)** | 90 | Coaching stops when both the best prompt's score on coached cases and its score on unseen cases reach this percentage. 100% means every mark and every piece of feedback matched. |
 | **Rounds without improvement** | 2 | Stop after this many rewrites in a row that do not beat the best prompt so far. |
 | **Repeats** | 1 | How many times the target model marks each case in each round. More repeats show how consistent the model is, at a higher cost. |
 | **Unseen cases %** | 25 | The share of cases kept hidden from the coach. |
@@ -317,8 +317,8 @@ One row per round:
 | **Coach tokens (in / out)** | Tokens used by the coach's rewrite in this round. This does not include the target model's or the judge's calls. Shown only to users who can choose models. |
 
 A dash means there is no score: the session has no unseen cases, or the round failed. For
-later rounds, the change from the original prompt's score is shown in brackets, for example
-*0.86 (+0.34)*.
+later rounds, the change from the original prompt's score is shown in brackets, in percentage
+points: for example *86% (+34)*.
 
 A score on coached cases much higher than on unseen cases suggests the prompt has been fitted to
 the coached cases and does not generalise. With only a few unseen cases their score can jump a lot from
@@ -344,7 +344,7 @@ For the selected round (the best one by default) you see:
 | **Target model** | The mark and feedback the target model gave, once per repeat. A mark is green with a tick when it is the expected mark, red with a cross when it is not. Responses outside the question's word limits are not marked, as in AIText, and show *Not marked*. |
 | **Original prompt** | For a rewrite, the marks the target model gave this case with the original prompt, so you can see which cases the rewrite fixed or broke. |
 | **Feedback judgement** | The judge's score (0 to 2) and reason for each attempt. |
-| **Case score** | How closely the target model matched the expected mark and feedback, from 0 to 1. |
+| **Case score** | How closely the target model matched the expected mark and feedback, from 0% to 100%. |
 
 The table ends with a **summary row for each group**:
 
@@ -444,6 +444,8 @@ Each attempt of the target model at a case is scored on two things:
   as a fraction of the maximum mark. Giving 2 out of 3 when 3 was expected scores 1 − 1/3 ≈ 0.67.
 - **Feedback match**: the judge's verdict on the feedback. *Same judgement and key points* = 1,
   *partly conveys it* = 0.5, *contradicts it* = 0.
+
+Scores are worked out from 0 to 1 and shown as percentages: a case score of 0.86 is shown as 86%.
 
 ```
 attempt score = mark weight × mark accuracy + (1 − mark weight) × feedback match
@@ -614,7 +616,7 @@ sessions are anonymised.
 | **AI prompt** | The marking instructions of an AIText question. The part Prompt coach rewrites. |
 | **Baseline** | Round 0: the original prompt, scored before any rewrite. |
 | **Best round** | The round with the highest score on unseen cases (score on coached cases as tiebreak). Not necessarily the last one. |
-| **Case score** | 0 to 1: how closely the target model matched the expected mark and feedback for one case. |
+| **Case score** | 0% to 100%: how closely the target model matched the expected mark and feedback for one case. |
 | **Coach** | The large model that writes cases and rewrites the prompt. |
 | **Coached cases** | Cases shown to the coach when it rewrites. In machine learning terms, the training set. |
 | **Judge** | The model that compares feedback with the expected feedback. |
