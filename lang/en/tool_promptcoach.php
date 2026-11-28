@@ -275,6 +275,7 @@ $string['newsession'] = 'New coaching session';
 $string['nocases'] = 'There are no cases yet. Add an anchor case or ask the coach to generate some.';
 $string['nodefaultmodels'] = 'Prompt coaching is not ready yet: the site administrator has not set the default models. Ask them to set a coach and a target model in the prompt coach settings.';
 $string['noiterations'] = 'Coaching has not started yet.';
+$string['nononsense'] = 'No case is in the nonsense category. Consider adding an anchor such as "asdf qwerty" with 0 marks and the category Nonsense, to check that the target model gives nothing for junk.';
 $string['noproviders'] = 'Prompt coaching needs at least two enabled AI provider instances that can generate text: one for the coach and one for the target model. <a href="{$a}">Configure AI providers</a>.';
 $string['noquestionsonsite'] = 'There are no AIText questions in any question bank.';
 $string['nosessions'] = 'There are no coaching sessions yet.';

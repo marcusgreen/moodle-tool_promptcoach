@@ -157,6 +157,17 @@ final class cases_test extends \advanced_testcase {
     }
 
     /**
+     * Only a case in the nonsense category counts as a nonsense case.
+     */
+    public function test_has_nonsense(): void {
+        $session = $this->create_session();
+        case_manager::save($session, (object) ['response' => 'asdf qwerty', 'expectedfraction' => 0]);
+        $this->assertFalse(case_manager::has_nonsense(case_manager::get_cases($session->id)));
+        case_manager::save($session, (object) ['response' => 'zxcv', 'expectedfraction' => 0, 'category' => 'nonsense']);
+        $this->assertTrue(case_manager::has_nonsense(case_manager::get_cases($session->id)));
+    }
+
+    /**
      * Confirming assigns holdout cases only if there are none yet.
      */
     public function test_confirm_assigns_splits(): void {

@@ -185,6 +185,16 @@ class case_manager {
     }
 
     /**
+     * Whether any of the cases is in the nonsense category.
+     *
+     * @param \stdClass[] $cases
+     * @return bool
+     */
+    public static function has_nonsense(array $cases): bool {
+        return (bool) array_filter($cases, fn($c) => $c->category === 'nonsense');
+    }
+
+    /**
      * Confirm the cases: draft becomes ready.
      *
      * If the session has a holdout percentage but no holdout case yet, splits are assigned first,

@@ -192,6 +192,7 @@ $string['newsession'] = 'Neue Coaching-Sitzung';
 $string['nocases'] = 'Es gibt noch keine Fälle. Fügen Sie einen Ankerfall hinzu oder lassen Sie den Coach welche erzeugen.';
 $string['nodefaultmodels'] = 'Prompt-Coaching ist noch nicht bereit: Die Administration hat noch keine Standardmodelle festgelegt. Bitten Sie sie, in den Einstellungen des Prompt Coach einen Coach und ein Zielmodell festzulegen.';
 $string['noiterations'] = 'Das Coaching hat noch nicht begonnen.';
+$string['nononsense'] = 'Kein Fall gehört zur Kategorie Unsinn. Fügen Sie am besten einen Ankerfall wie „asdf qwerty“ mit 0 Punkten und der Kategorie Unsinn hinzu, um zu prüfen, dass das Zielmodell für sinnlose Antworten nichts vergibt.';
 $string['noproviders'] = 'Prompt-Coaching braucht mindestens zwei aktivierte KI-Anbieterinstanzen, die Text erzeugen können: eine für den Coach und eine für das Zielmodell. <a href="{$a}">KI-Anbieter konfigurieren</a>.';
 $string['noquestionsonsite'] = 'In keiner Fragensammlung gibt es AIText-Fragen.';
 $string['nosessions'] = 'Es gibt noch keine Coaching-Sitzungen.';

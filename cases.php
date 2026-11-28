@@ -194,6 +194,9 @@ if ($isdraft) {
     if ($problem && $cases) {
         echo session_page::problem_notice($session, $problem);
     }
+    if ($cases && !case_manager::has_nonsense($cases)) {
+        echo $OUTPUT->notification(get_string('nononsense', 'tool_promptcoach'), 'warning', false);
+    }
 
     echo html_writer::start_tag('details', ['class' => 'mb-3 border p-2', 'open' => $cases ? null : 'open']);
     echo html_writer::tag('summary', get_string('generatecases', 'tool_promptcoach'));
