@@ -32,6 +32,8 @@ use tool_promptcoach\coach_loop;
 use tool_promptcoach\form\case_form;
 use tool_promptcoach\form\generate_form;
 use tool_promptcoach\local\access;
+use tool_promptcoach\output\case_editable;
+use tool_promptcoach\output\guide;
 use tool_promptcoach\output\session_page;
 use tool_promptcoach\session_manager;
 
@@ -70,6 +72,35 @@ if (in_array($action, ['splits', 'confirm', 'reopen', 'cancel'])) {
         $message = get_string('sessioncancelled', 'tool_promptcoach');
     }
     redirect($url, $message);
+}
+
+// Actions on the cases ticked in the table.
+if ($action === 'bulk') {
+    require_sesskey();
+    $caseids = optional_param_array('caseids', [], PARAM_INT);
+    if (!$caseids) {
+        redirect($url, get_string('nocasesselected', 'tool_promptcoach'), null, \core\output\notification::NOTIFY_WARNING);
+    }
+    if (optional_param('bulkaccept', '', PARAM_RAW) !== '') {
+        $accepted = case_manager::accept($session, $caseids);
+        redirect($url, get_string('casesaccepted', 'tool_promptcoach', $accepted));
+    }
+    echo $OUTPUT->header();
+    echo $OUTPUT->confirm(
+        get_string('confirmdeletecases', 'tool_promptcoach', count($caseids)),
+        new moodle_url($url, ['action' => 'bulkdelete', 'caseids' => implode(',', $caseids), 'sesskey' => sesskey()]),
+        $url
+    );
+    echo $OUTPUT->footer();
+    die();
+}
+if ($action === 'bulkdelete') {
+    require_sesskey();
+    $caseids = array_filter(array_map('intval', explode(',', required_param('caseids', PARAM_SEQUENCE))));
+    foreach ($caseids as $deleteid) {
+        case_manager::delete($session, $deleteid);
+    }
+    redirect($url, get_string('casesdeleted', 'tool_promptcoach', count($caseids)));
 }
 
 if ($action === 'delete' && $caseid) {
@@ -128,7 +159,8 @@ if ($action === 'edit' && $isdraft) {
     echo $OUTPUT->header();
     echo $OUTPUT->heading(get_string($case ? 'editcase' : 'addanchor', 'tool_promptcoach'));
     if (!$case) {
-        echo html_writer::tag('p', get_string('addanchor_desc', 'tool_promptcoach'));
+        echo html_writer::tag('p', get_string('addanchor_desc', 'tool_promptcoach') . ' '
+            . guide::link('your-own-examples', 'readmore'));
     }
     $form->display();
     echo $OUTPUT->footer();
@@ -144,7 +176,8 @@ if ($isdraft) {
         'toimport' => count(case_generator::samples_to_import($session)),
     ]);
     if ($action === 'generate' && ($data = $generateform->get_data())) {
-        session_manager::queue_generation($session, (int) $data->count, !empty($data->import), $USER->id);
+        $categories = array_keys(array_filter((array) ($data->categories ?? [])));
+        session_manager::queue_generation($session, (int) $data->count, !empty($data->import), $USER->id, $categories);
         redirect($url, get_string('generationqueued', 'tool_promptcoach'));
     }
 }
@@ -213,7 +246,8 @@ if ($isdraft) {
 
     echo html_writer::start_tag('details', ['class' => 'mb-3 border p-2', 'open' => $cases ? null : 'open']);
     echo html_writer::tag('summary', get_string('generatecases', 'tool_promptcoach'));
-    echo html_writer::tag('p', get_string('generatecases_desc', 'tool_promptcoach'));
+    echo html_writer::tag('p', get_string('generatecases_desc', 'tool_promptcoach') . ' '
+        . guide::link('generated-cases-written-by-the-coach', 'readmore'));
     $generateform->display();
     echo html_writer::end_tag('details');
 } else if ($session->status === session_manager::STATUS_READY) {
@@ -262,15 +296,17 @@ $table->head = [
     get_string('split', 'tool_promptcoach') . $OUTPUT->help_icon('split', 'tool_promptcoach'),
     get_string('actions'),
 ];
-$badge = fn(string $text, string $type) => html_writer::span($text, "badge bg-{$type} text-bg-{$type}");
+if ($isdraft) {
+    array_unshift($table->head, $OUTPUT->render(new \core\output\checkbox_toggleall('cases', true, [
+        'id' => 'tool_promptcoach_selectall',
+        'name' => 'selectall',
+        'label' => get_string('selectall'),
+        'labelclasses' => 'visually-hidden',
+    ])));
+}
 $number = 0;
 foreach ($cases as $case) {
     $number++;
-    $by = match ($case->expectationby) {
-        case_manager::BY_HUMAN => $badge(get_string('by_human', 'tool_promptcoach'), 'success'),
-        case_manager::BY_PENDING => $badge(get_string('by_pending', 'tool_promptcoach'), 'warning'),
-        default => $badge(get_string('by_coach', 'tool_promptcoach'), 'secondary'),
-    };
     $response = trim($case->response);
     $responsecell = core_text::strlen($response) > 200
         ? html_writer::tag('details', html_writer::tag('summary', s(shorten_text($response, 200))) . s($response))
@@ -280,21 +316,51 @@ foreach ($cases as $case) {
         $actions[] = html_writer::link(new moodle_url($url, ['action' => 'edit', 'caseid' => $case->id]), get_string('edit'));
         $actions[] = html_writer::link(new moodle_url($url, ['action' => 'delete', 'caseid' => $case->id]), get_string('delete'));
     }
-    $table->data[] = [
+    $row = [
         $number,
         get_string('source_' . $case->source, 'tool_promptcoach'),
         $case->category ? get_string('category_' . $case->category, 'tool_promptcoach') : '',
         html_writer::div($responsecell, 'text-break', ['style' => 'white-space: pre-wrap; max-width: 30em;']),
-        format_float($case->expectedfraction * $session->defaultmark, 2, true, true)
-            . ' / ' . format_float($session->defaultmark, -1)
-            . ' ' . $by,
+        $OUTPUT->render(case_editable::mark($session, $case, $number, $isdraft)),
         s((string) $case->expectedfeedback),
-        get_string('split_' . $case->split, 'tool_promptcoach') . ($case->locked ? ' ' . $OUTPUT->pix_icon(
-            'i/lock',
-            get_string('locked', 'tool_promptcoach')
-        ) : ''),
+        $OUTPUT->render(case_editable::split($case, $number, $isdraft)),
         implode(' | ', $actions),
     ];
+    if ($isdraft) {
+        array_unshift($row, $OUTPUT->render(new \core\output\checkbox_toggleall('cases', false, [
+            'id' => 'tool_promptcoach_case' . $case->id,
+            'name' => 'caseids[]',
+            'value' => $case->id,
+            'label' => get_string('selectcase', 'tool_promptcoach', $number),
+            'labelclasses' => 'visually-hidden',
+        ])));
+    }
+    $table->data[] = $row;
 }
+if (!$isdraft) {
+    echo html_writer::table($table);
+    echo $OUTPUT->footer();
+    die();
+}
+// The ticked cases are sent with the button pressed.
+echo html_writer::start_tag('form', ['method' => 'post', 'action' => $url->out_omit_querystring()]);
+echo html_writer::input_hidden_params(new moodle_url($url, ['action' => 'bulk', 'sesskey' => sesskey()]));
+echo html_writer::div(get_string('editinplace', 'tool_promptcoach'), 'text-muted small mb-2');
 echo html_writer::table($table);
+echo html_writer::start_div('d-flex flex-wrap gap-2 mb-3');
+echo html_writer::tag('span', get_string('withselected', 'tool_promptcoach'), ['class' => 'align-self-center']);
+echo html_writer::tag('button', get_string('acceptcoach', 'tool_promptcoach'), [
+    'type' => 'submit',
+    'name' => 'bulkaccept',
+    'value' => 1,
+    'class' => 'btn btn-secondary',
+]);
+echo html_writer::tag('button', get_string('delete'), [
+    'type' => 'submit',
+    'name' => 'bulkdelete',
+    'value' => 1,
+    'class' => 'btn btn-secondary',
+]);
+echo html_writer::end_div();
+echo html_writer::end_tag('form');
 echo $OUTPUT->footer();

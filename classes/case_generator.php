@@ -78,9 +78,10 @@ class case_generator {
      * @param \stdClass $session
      * @param int $count responses to generate
      * @param bool $import import sample responses too
+     * @param string[] $categories categories of the responses to generate; empty for all
      * @return int cases stored
      */
-    public static function run(\stdClass $session, int $count, bool $import): int {
+    public static function run(\stdClass $session, int $count, bool $import, array $categories = []): int {
         $coach = session_manager::coach_client($session);
         $context = self::question_context($session);
         $stored = 0;
@@ -103,7 +104,7 @@ class case_generator {
             session_manager::set_progress($session->id, ['stage' => get_string('stage_' . $kind, 'tool_promptcoach')]);
             $stored += $kind === 'import'
                 ? self::import_batch($coach, $session, $context, $arg)
-                : self::generate_batch($coach, $session, $context, $arg);
+                : self::generate_batch($coach, $session, $context, $arg, $categories);
             session_manager::set_progress($session->id, ['completed' => ++$completed]);
         }
         return $stored;
@@ -116,12 +117,20 @@ class case_generator {
      * @param \stdClass $session
      * @param array $context see question_context()
      * @param int $count
+     * @param string[] $categories categories to spread the responses over; empty or unknown for all
      * @return int cases stored
      */
-    public static function generate_batch(llm_client $coach, \stdClass $session, array $context, int $count): int {
+    public static function generate_batch(
+        llm_client $coach,
+        \stdClass $session,
+        array $context,
+        int $count,
+        array $categories = []
+    ): int {
+        $categories = array_values(array_intersect(self::CATEGORIES, $categories)) ?: self::CATEGORIES;
         $prompt = get_string('generateprompt', 'tool_promptcoach', (object) ($context + [
             'count' => $count,
-            'categories' => implode(', ', self::CATEGORIES),
+            'categories' => implode(', ', $categories),
             'examples' => self::examples($session),
             'existing' => self::existing($session),
         ]));

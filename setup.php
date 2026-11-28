@@ -104,6 +104,7 @@ if (!$problem && $questions) {
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('newsession', 'tool_promptcoach'));
+echo html_writer::div(\tool_promptcoach\output\guide::link('step-1-create-a-session', 'readmore'), 'mb-3');
 
 if ($problem) {
     echo $OUTPUT->notification($problem, 'error');

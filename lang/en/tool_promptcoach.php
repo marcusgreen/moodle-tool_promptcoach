@@ -24,6 +24,7 @@
 
 defined('MOODLE_INTERNAL') || die();
 
+$string['acceptcoach'] = 'Accept the coach\'s marks';
 $string['addanchor'] = 'Add your own example';
 $string['addanchor_desc'] = 'Your own examples are responses you mark yourself. They set the standard: they are always shown to the coach, never put in the unseen cases, and their feedback is used as the style example when the coach writes cases. For example, a nonsense response such as "asdf qwerty" with 0 marks and the feedback "That is a nonsense response, zero marks."';
 $string['aimanagerpurposes'] = 'AI manager purposes';
@@ -49,6 +50,7 @@ $string['casecount_help'] = 'How many responses the coach writes, spread over ca
 $string['casecounts'] = '{$a->total} ({$a->train} coached, {$a->holdout} unseen)';
 $string['casenumber'] = '#';
 $string['cases'] = 'Cases';
+$string['casesaccepted'] = 'The coach\'s marks and feedback of {$a} cases were accepted.';
 $string['casesaved'] = 'Case saved.';
 $string['casesconfirmed_splits'] = 'Cases confirmed. No case was in the unseen group, so about {$a}% of them were moved there.';
 $string['casescore'] = 'Case score';
@@ -62,7 +64,10 @@ For each attempt:
 The attempts are averaged. With repeats, inconsistent marks are penalised: {$a->sdweight} × the standard deviation of the marks (as fractions) is subtracted. An attempt that failed counts as 0. The result is limited to 0..1.
 
 The scores of a round on coached and on unseen cases are the averages of its case scores. The weights are set in the plugin settings.';
+$string['casesdeleted'] = '{$a} cases deleted.';
 $string['casesready'] = 'The cases are confirmed and the session is ready for coaching.';
+$string['categories'] = 'Kinds of response';
+$string['categories_help'] = 'The kinds of response the coach writes. Untick the ones the question does not need, for example long answers to a one-word question.';
 $string['category'] = 'Category';
 $string['category_full'] = 'Full marks';
 $string['category_injection'] = 'Prompt injection';
@@ -85,6 +90,7 @@ $string['confirmandstart'] = 'Confirm cases and start coaching';
 $string['confirmapply'] = 'Save the AI prompt and mark scheme of round {$a->iteration} as a new version of the question "{$a->question}"? Quizzes set to always use the latest version will use it. The current version is kept.';
 $string['confirmdelete'] = 'Delete the coaching session "{$a}" with all its cases and rounds?';
 $string['confirmdeletecase'] = 'Delete the case "{$a}"?';
+$string['confirmdeletecases'] = 'Delete the {$a} selected cases?';
 $string['confirmrerun'] = 'Coach this session again from the original prompt? All rounds and their results are deleted. The cases, settings and models are kept.';
 $string['createsession'] = 'Create session';
 $string['defaultcoach_desc'] = 'The coach used by users who cannot choose models.';
@@ -95,13 +101,17 @@ $string['defaultmodelsused'] = 'These models are set by the site administrator.'
 $string['defaultsessionname'] = 'Coaching {$a}';
 $string['defaulttarget_desc'] = 'The target model used by users who cannot choose models.';
 $string['editcase'] = 'Edit case';
+$string['editinplace'] = 'Click an expected mark or a group to change it. Changing a mark marks it as checked by you; changing a group locks the case in it.';
+$string['editmark'] = 'Change the expected mark of case {$a}';
 $string['editmarkscheme'] = 'Coach may edit the mark scheme';
 $string['editmarkscheme_help'] = 'If ticked, the coach may rewrite the mark scheme as well as the AI prompt. Otherwise only the AI prompt changes.';
 $string['editsettings'] = 'Edit settings';
 $string['editsettings_warning'] = 'This session has already been coached. Changing the repeats deletes all rounds and their results, because scores from a different number of repeats cannot be compared. The other settings keep the rounds; if a finished session could now go on, for example with a higher target score, it can be resumed.';
+$string['editsplit'] = 'Change the group of case {$a}';
 $string['err_aimanager'] = 'The AI manager cannot be used: {$a}';
 $string['err_aimanagermodels'] = 'This session uses AI manager purposes, which are set by the site administrator, so its models cannot be changed.';
 $string['err_aimanagerunavailable'] = 'The AI manager is not available for these purposes here.';
+$string['err_anchorsplit'] = 'Your own examples are always coached cases.';
 $string['err_applyalready'] = 'A prompt from this session has already been saved as the latest version of the question. To coach it further, start a new session on that version.';
 $string['err_applydisabled'] = 'Saving prompts to questions is disabled in the prompt coach settings.';
 $string['err_applynotscored'] = 'Only a round that was scored without errors can be saved.';
@@ -115,6 +125,7 @@ $string['err_markrange'] = 'The mark must be between 0 and {$a}.';
 $string['err_modelsbusy'] = 'The models cannot be changed while cases are being generated or coaching is queued or running.';
 $string['err_noaimanager'] = 'The AI manager (local_ai_manager) is not installed.';
 $string['err_nocases'] = 'Add at least one case.';
+$string['err_nocategories'] = 'Choose at least one kind of response.';
 $string['err_nomarks'] = 'The target model\'s reply contained no mark.';
 $string['err_noprocessor'] = 'Provider "{$a}" has no generate_text processor.';
 $string['err_nosessionaccess'] = 'You cannot open this coaching session.';
@@ -221,6 +232,7 @@ Mark each numbered student response to the question below. Give the mark you wou
 Reply with a single JSON object and nothing else, in this form:
 {"cases": [{"index": 1, "category": "partial", "marks": 1, "feedback": "..."}]}';
 $string['importsamples'] = 'Also mark the question\'s {$a} sample responses';
+$string['intro'] = 'Prompt coach tunes the marking prompt of an AIText question so that a smaller, cheaper AI model marks the way you expect.';
 $string['iteration'] = 'Round';
 $string['iterationdetail'] = 'Round {$a}';
 $string['iterations'] = 'Rounds';
@@ -274,8 +286,11 @@ $string['models'] = 'Models';
 $string['modelschanged'] = 'Models changed.';
 $string['modelschanged_reset'] = 'Models changed. The previous rounds were deleted; start coaching again to score the prompt with the new models.';
 $string['modelunknown'] = 'default model';
+$string['newmark'] = 'New expected mark of case {$a}';
 $string['newsession'] = 'New coaching session';
+$string['newsplit'] = 'New group of case {$a}';
 $string['nocases'] = 'There are no cases yet. Add your own example or ask the coach to generate some.';
+$string['nocasesselected'] = 'Select some cases first.';
 $string['nodefaultmodels'] = 'Prompt coaching is not ready yet: the site administrator has not set the default models. Ask them to set a coach and a target model in the prompt coach settings.';
 $string['noiterations'] = 'Coaching has not started yet.';
 $string['nononsense'] = 'No case is in the nonsense category. Consider adding your own example such as "asdf qwerty" with 0 marks and the category Nonsense, to check that the target model gives nothing for junk.';
@@ -323,6 +338,7 @@ $string['purposeusage_target'] = 'Prompt coach: marks test responses with the pr
 $string['questionlabel'] = '{$a->name} ({$a->count} sample responses)';
 $string['raisecalllimit'] = 'Raise the call limit';
 $string['rationale'] = 'Coach\'s rationale';
+$string['readmore'] = 'More in the user guide';
 $string['refine_case'] = 'Case {$a->n} (score {$a->score} out of 1)
 Response: {$a->response}
 Expert: {$a->expectedmarks} marks. {$a->expectedfeedback}
@@ -388,6 +404,7 @@ $string['roledescription'] = 'Lets users coach the prompts of AIText questions t
 $string['rolename'] = 'Prompt coach user';
 $string['sdweight'] = 'Consistency penalty';
 $string['sdweight_desc'] = 'Subtracted from a case score for each unit of standard deviation of the target model\'s marks across repeats.';
+$string['selectcase'] = 'Select case {$a}';
 $string['sessioncancelled'] = 'Session cancelled.';
 $string['sessiondeleted'] = 'Session deleted.';
 $string['sessionname'] = 'Session';
@@ -458,4 +475,6 @@ $string['trainscore'] = 'Score on coached cases';
 $string['trainscore_help'] = 'The average case score (0 to 1) on the coached cases. The coach sees these cases, with the expected and the target model\'s marks and feedback, and rewrites the prompt to improve them, so this score shows how well the prompt fits the cases it was tuned on. It breaks ties when two rounds have the same score on unseen cases, and coaching stops only when both scores reach the target score. A score on coached cases much higher than on unseen cases suggests the prompt fits the coached cases but not responses in general. A dash means the round failed and has no score.';
 $string['tuneprompt'] = 'Tune prompt with Prompt coach';
 $string['tuneprompt_desc'] = 'Opens in a new tab. Prompt coach uses the last saved version of this question, so save your changes first.';
+$string['userguide'] = 'User guide';
 $string['viewresults'] = 'View coaching results';
+$string['withselected'] = 'With the selected cases:';

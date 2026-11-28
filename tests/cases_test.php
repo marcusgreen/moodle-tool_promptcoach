@@ -30,6 +30,7 @@ require_once(__DIR__ . '/classes/fixtures.php');
 #[\PHPUnit\Framework\Attributes\CoversClass(case_manager::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(case_generator::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(task\generate_cases::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(output\case_editable::class)]
 final class cases_test extends \advanced_testcase {
     use fixtures;
 
@@ -279,5 +280,103 @@ final class cases_test extends \advanced_testcase {
         $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
         $this->assertSame(session_manager::STATUS_DRAFT, $session->status);
         $this->assertSame(get_string('err_badjson', 'tool_promptcoach'), $session->lasterror);
+    }
+
+    /**
+     * A draft session with an anchor and two coach cases, one of them still needing a mark.
+     *
+     * @return array [session, anchor id, coach case id, pending case id]
+     */
+    private function review_session(): array {
+        $session = $this->create_session();
+        $anchor = case_manager::save($session, (object) ['response' => 'asdf qwerty', 'expectedfraction' => 0]);
+        $coach = case_manager::save($session, (object) [
+            'response' => 'A partial answer',
+            'expectedfraction' => 0.5,
+            'source' => case_manager::SOURCE_GENERATED,
+        ], case_manager::BY_COACH);
+        $pending = case_manager::save($session, (object) [
+            'response' => 'A sample response',
+            'expectedfraction' => 0,
+            'source' => case_manager::SOURCE_IMPORTED,
+        ], case_manager::BY_PENDING);
+        return [$session, $anchor, $coach, $pending];
+    }
+
+    /**
+     * Accepting checks the coach's marks only; a pending case still needs one.
+     */
+    public function test_accept(): void {
+        global $DB;
+        [$session, $anchor, $coach, $pending] = $this->review_session();
+        $this->assertSame(1, case_manager::accept($session, [$anchor, $coach, $pending]));
+        $this->assertSame(case_manager::BY_HUMAN, $DB->get_field('tool_promptcoach_case', 'expectationby', ['id' => $coach]));
+        $this->assertSame(case_manager::BY_PENDING, $DB->get_field('tool_promptcoach_case', 'expectationby', ['id' => $pending]));
+        $this->assertSame(0, case_manager::accept($session, []));
+    }
+
+    /**
+     * Setting a mark checks it; setting a split locks the case; anchors stay train.
+     */
+    public function test_set_mark_and_split(): void {
+        global $DB;
+        [$session, $anchor, $coach, $pending] = $this->review_session();
+        $max = (float) $session->defaultmark;
+
+        case_manager::set_mark($session, $pending, $max / 2);
+        $case = $DB->get_record('tool_promptcoach_case', ['id' => $pending]);
+        $this->assertEqualsWithDelta(0.5, (float) $case->expectedfraction, 1e-6);
+        $this->assertSame(case_manager::BY_HUMAN, $case->expectationby);
+
+        case_manager::set_split($session, $coach, case_manager::SPLIT_HOLDOUT);
+        $case = $DB->get_record('tool_promptcoach_case', ['id' => $coach]);
+        $this->assertSame(case_manager::SPLIT_HOLDOUT, $case->split);
+        $this->assertEquals(1, $case->locked);
+
+        try {
+            case_manager::set_mark($session, $coach, $max + 1);
+            $this->fail('A mark above the maximum was saved.');
+        } catch (\moodle_exception $e) {
+            $this->assertSame('err_markrange', $e->errorcode);
+        }
+        $this->expectExceptionMessage(get_string('err_anchorsplit', 'tool_promptcoach'));
+        case_manager::set_split($session, $anchor, case_manager::SPLIT_HOLDOUT);
+    }
+
+    /**
+     * In-place edits save through the callback and return the new value; other users cannot edit.
+     */
+    public function test_inplace_editable(): void {
+        global $CFG;
+        require_once($CFG->dirroot . '/admin/tool/promptcoach/lib.php');
+        [$session, , $coach] = $this->review_session();
+
+        $editable = tool_promptcoach_inplace_editable(output\case_editable::MARK, $coach, '0');
+        $data = $editable->export_for_template(new \renderer_base(new \moodle_page(), ''));
+        $this->assertSame('0', $data['value']);
+        $this->assertStringContainsString(get_string('by_human', 'tool_promptcoach'), $data['displayvalue']);
+
+        $editable = tool_promptcoach_inplace_editable(output\case_editable::SPLIT, $coach, case_manager::SPLIT_HOLDOUT);
+        $data = $editable->export_for_template(new \renderer_base(new \moodle_page(), ''));
+        $this->assertSame(case_manager::SPLIT_HOLDOUT, $data['value']);
+
+        $this->setUser($this->getDataGenerator()->create_user());
+        $this->expectException(\moodle_exception::class);
+        tool_promptcoach_inplace_editable(output\case_editable::MARK, $coach, '1');
+    }
+
+    /**
+     * The coach is asked only for the chosen kinds of response.
+     */
+    public function test_generate_categories(): void {
+        global $USER;
+        $session = $this->create_session();
+        $this->fake_coach([json_encode(['cases' => [
+            ['category' => 'short', 'response' => 'No', 'marks' => 0, 'feedback' => 'Too short.'],
+        ]])]);
+        session_manager::queue_generation($session, 1, false, $USER->id, ['short', 'nonsense', 'bogus']);
+        $this->expectOutputRegex('/cases stored/');
+        $this->runAdhocTasks(task\generate_cases::class);
+        $this->assertStringContainsString('these categories: nonsense, short.', $this->prompts[0]);
     }
 }

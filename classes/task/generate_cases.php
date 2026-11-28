@@ -52,7 +52,12 @@ class generate_cases extends \core\task\adhoc_task {
         }
         $error = null;
         try {
-            $stored = case_generator::run($session, (int) ($data->count ?? 0), !empty($data->import));
+            $stored = case_generator::run(
+                $session,
+                (int) ($data->count ?? 0),
+                !empty($data->import),
+                (array) ($data->categories ?? [])
+            );
             mtrace("tool_promptcoach session {$sessionid}: {$stored} cases stored");
         } catch (\Throwable $e) {
             $error = $e->getMessage();

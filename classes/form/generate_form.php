@@ -16,6 +16,8 @@
 
 namespace tool_promptcoach\form;
 
+use tool_promptcoach\case_generator;
+
 defined('MOODLE_INTERNAL') || die();
 
 global $CFG;
@@ -46,6 +48,15 @@ class generate_form extends \moodleform {
         $mform->setDefault('count', $this->_customdata['casecount']);
         $mform->addHelpButton('count', 'casecount', 'tool_promptcoach');
 
+        $boxes = [];
+        foreach (case_generator::CATEGORIES as $category) {
+            $boxes[] = $mform->createElement('advcheckbox', $category, '', get_string('category_' . $category, 'tool_promptcoach'));
+            $mform->setDefault("categories[$category]", 1);
+        }
+        $mform->addGroup($boxes, 'categories', get_string('categories', 'tool_promptcoach'), ' ', true);
+        $mform->addHelpButton('categories', 'categories', 'tool_promptcoach');
+        $mform->hideIf('categories', 'count', 'eq', 0);
+
         $toimport = (int) $this->_customdata['toimport'];
         if ($toimport) {
             $mform->addElement('advcheckbox', 'import', get_string('importsamples', 'tool_promptcoach', $toimport));
@@ -65,6 +76,9 @@ class generate_form extends \moodleform {
         $errors = parent::validation($data, $files);
         if (empty($data['count']) && empty($data['import'])) {
             $errors['count'] = get_string('err_nothingtogenerate', 'tool_promptcoach');
+        }
+        if (!empty($data['count']) && !array_filter($data['categories'] ?? [])) {
+            $errors['categories'] = get_string('err_nocategories', 'tool_promptcoach');
         }
         return $errors;
     }

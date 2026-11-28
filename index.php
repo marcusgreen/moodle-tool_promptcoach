@@ -72,6 +72,7 @@ if ($action && $sessionid) {
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('pluginname', 'tool_promptcoach'));
+echo html_writer::tag('p', get_string('intro', 'tool_promptcoach') . ' ' . \tool_promptcoach\output\guide::link());
 if (access::is_site_user()) {
     echo html_writer::div($OUTPUT->single_button(
         new moodle_url('/admin/tool/promptcoach/setup.php'),

@@ -39,6 +39,14 @@ class session_page {
         session_manager::STATUS_CANCELLED,
     ];
 
+    /** @var string[] User guide section on each problem that stops a session being started. */
+    const PROBLEM_SECTIONS = [
+        'err_nocases' => 'step-2-build-the-test-cases',
+        'err_pendingcases' => 'review-the-cases',
+        'err_notraincases' => 'review-the-cases',
+        'err_toomanycalls' => 'cost-and-the-call-limit',
+    ];
+
     /**
      * The main page of a session for its status.
      *
@@ -60,7 +68,7 @@ class session_page {
         return html_writer::div(html_writer::link(
             new moodle_url('/admin/tool/promptcoach/index.php'),
             $OUTPUT->larrow() . ' ' . get_string('sessions', 'tool_promptcoach')
-        ), 'mb-2');
+        ) . guide::link(), 'd-flex flex-wrap justify-content-between gap-2 mb-2');
     }
 
     /**
@@ -101,6 +109,9 @@ class session_page {
                 'repeats' => $settings['repeats'],
                 'maxiterations' => $settings['maxiterations'],
             ]), 'mt-1') . html_writer::div(implode(' | ', $links), 'mt-1');
+        }
+        if (isset(self::PROBLEM_SECTIONS[$problem])) {
+            $message .= html_writer::div(guide::link(self::PROBLEM_SECTIONS[$problem], 'readmore'), 'mt-1');
         }
         return $OUTPUT->notification($message, 'warning', false);
     }
