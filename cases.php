@@ -28,6 +28,7 @@ require_once($CFG->libdir . '/adminlib.php');
 
 use tool_promptcoach\case_generator;
 use tool_promptcoach\case_manager;
+use tool_promptcoach\coach_loop;
 use tool_promptcoach\form\case_form;
 use tool_promptcoach\form\generate_form;
 use tool_promptcoach\local\access;
@@ -54,8 +55,14 @@ if (in_array($action, ['splits', 'confirm', 'reopen', 'cancel'])) {
         case_manager::assign_splits($session, $settings['holdout']);
         $message = get_string('splitsassigned', 'tool_promptcoach');
     } else if ($action === 'confirm') {
+        // Confirming and starting are one step: a confirmed session has nothing else to do first.
         $assigned = case_manager::confirm($session);
-        $message = get_string($assigned ? 'casesconfirmed_splits' : 'casesconfirmed', 'tool_promptcoach', $settings['holdout']);
+        coach_loop::queue($DB->get_record('tool_promptcoach_session', ['id' => $session->id], '*', MUST_EXIST), $USER->id);
+        $message = get_string('coachingqueued', 'tool_promptcoach');
+        if ($assigned) {
+            $message = get_string('casesconfirmed_splits', 'tool_promptcoach', $settings['holdout']) . ' ' . $message;
+        }
+        redirect(new moodle_url('/admin/tool/promptcoach/view.php', ['id' => $session->id]), $message);
     } else if ($action === 'reopen') {
         case_manager::reopen($session);
     } else {
@@ -147,6 +154,7 @@ $cases = case_manager::get_cases($session->id);
 echo $OUTPUT->header();
 echo session_page::back_link();
 echo $OUTPUT->heading(format_string($session->name));
+echo session_page::steps($session);
 echo session_page::summary($session);
 
 echo session_page::original_prompt($session);
@@ -168,16 +176,10 @@ if ($isdraft) {
         get_string('addanchor', 'tool_promptcoach'),
         'get'
     );
-    if ($cases) {
-        echo $OUTPUT->single_button(
-            new moodle_url($url, ['action' => 'splits', 'sesskey' => sesskey()]),
-            get_string('assignsplits', 'tool_promptcoach', $settings['holdout'])
-        );
-    }
     $problem = case_manager::confirm_problem($session);
     $button = new single_button(
         new moodle_url($url, ['action' => 'confirm', 'sesskey' => sesskey()]),
-        get_string('confirmcases', 'tool_promptcoach'),
+        get_string('confirmandstart', 'tool_promptcoach'),
         'post',
         single_button::BUTTON_PRIMARY
     );
@@ -193,6 +195,17 @@ if ($isdraft) {
     echo html_writer::end_div();
     if ($problem && $cases) {
         echo session_page::problem_notice($session, $problem);
+    }
+    // Groups are assigned when the cases are confirmed, so assigning them by hand is optional.
+    if ($cases) {
+        echo html_writer::start_tag('details', ['class' => 'mb-3']);
+        echo html_writer::tag('summary', get_string('groups', 'tool_promptcoach'));
+        echo html_writer::tag('p', get_string('groups_desc', 'tool_promptcoach', $settings['holdout']), ['class' => 'mt-2']);
+        echo $OUTPUT->single_button(
+            new moodle_url($url, ['action' => 'splits', 'sesskey' => sesskey()]),
+            get_string('assignsplits', 'tool_promptcoach', $settings['holdout'])
+        );
+        echo html_writer::end_tag('details');
     }
     if ($cases && !case_manager::has_nonsense($cases)) {
         echo $OUTPUT->notification(get_string('nononsense', 'tool_promptcoach'), 'warning', false);

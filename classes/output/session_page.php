@@ -245,6 +245,47 @@ class session_page {
     }
 
     /**
+     * The step a session is at: 1 cases, 2 coaching, 3 review the results, 4 save the prompt.
+     *
+     * A session whose prompt was saved has finished all four steps, so it returns 5.
+     *
+     * @param \stdClass $session
+     * @return int
+     */
+    public static function current_step(\stdClass $session): int {
+        return match ($session->status) {
+            session_manager::STATUS_DRAFT, session_manager::STATUS_GENERATING => 1,
+            session_manager::STATUS_DONE => $session->appliedquestionid ? 5 : 3,
+            default => 2,
+        };
+    }
+
+    /**
+     * The steps of the session, with the current one marked and links to the steps reached.
+     *
+     * @param \stdClass $session
+     * @return string HTML
+     */
+    public static function steps(\stdClass $session): string {
+        global $OUTPUT;
+        $current = self::current_step($session);
+        $cases = new moodle_url('/admin/tool/promptcoach/cases.php', ['id' => $session->id]);
+        $view = new moodle_url('/admin/tool/promptcoach/view.php', ['id' => $session->id]);
+        $steps = [];
+        foreach (['cases' => $cases, 'coach' => $view, 'review' => $view, 'save' => $view] as $name => $url) {
+            $number = count($steps) + 1;
+            $steps[] = [
+                'number' => $number,
+                'name' => get_string('step_' . $name, 'tool_promptcoach'),
+                'url' => $number <= $current ? $url->out(false) : '',
+                'iscurrent' => $number === $current,
+                'iscomplete' => $number < $current,
+            ];
+        }
+        return $OUTPUT->render_from_template('tool_promptcoach/steps', ['steps' => $steps]);
+    }
+
+    /**
      * The result of the coaching in plain words: why it stopped, the best prompt against the
      * original, and how the target model's marks compare with the expected marks.
      *

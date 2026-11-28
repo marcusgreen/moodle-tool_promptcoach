@@ -114,6 +114,7 @@ $selected = $iterations[$iterationid] ?? $iterations[$session->bestiterationid] 
 echo $OUTPUT->header();
 echo session_page::back_link();
 echo $OUTPUT->heading(format_string($session->name));
+echo session_page::steps($session);
 echo session_page::summary($session);
 
 if ($session->lasterror) {

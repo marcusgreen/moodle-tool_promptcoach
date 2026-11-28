@@ -59,7 +59,7 @@ tests again.
 | **Target model** | The smaller AI model that will mark your students. The prompt is tuned for this model. It marks every case exactly as AIText would, using the real AIText template. |
 | **Judge** | The model that decides whether the target model's feedback says the same thing as the expected feedback. By default this is the coach; a separate judge reduces the chance of the coach favouring its own wording. |
 | **Case** | One test response with the mark and feedback a good marker would give. |
-| **Iteration** | One version of the prompt and its scores. Iteration 0 is the question's original prompt; each later iteration is a rewrite by the coach. |
+| **Round** | One version of the prompt and its scores. Round 0 is the question's original prompt; each later round is a rewrite by the coach. |
 | **Coached cases** | Cases the coach sees, with the expected and actual marks, when it rewrites the prompt. |
 | **Unseen cases** | Cases the coach never sees. They show whether a rewrite works on responses it was not tuned on. |
 
@@ -96,7 +96,9 @@ The **Coaching sessions** page lists your sessions. Teachers see only their own 
 with the *See and manage the coaching sessions of all users* capability see everyone's. Each row
 has links to open the session, **Edit** its settings, **Cancel** it while it runs, or **Delete** it.
 
-Every session page has a **◄ Coaching sessions** link at the top to return to the list.
+Every session page has a **◄ Coaching sessions** link at the top to return to the list, and a row of
+steps that shows where the session is: **1 Cases**, **2 Coaching**, **3 Review the results** and
+**4 Save the prompt**. The steps already reached are links.
 
 ## Step 1: Create a session
 
@@ -129,10 +131,10 @@ Open **Coaching settings** to change how the coaching runs. The defaults suit mo
 
 | Setting | Default | What it does |
 |---|---|---|
-| **Maximum iterations** | 5 | The most rewrites the coach may try. |
+| **Maximum rounds** | 5 | The most rewrites the coach may try. |
 | **Target score** | 0.9 | Coaching stops when both the best prompt's score on coached cases and its score on unseen cases reach this value (0 to 1). 1 means every mark and every piece of feedback matched. |
-| **Patience** | 2 | Stop after this many rewrites in a row that do not beat the best prompt so far. |
-| **Repeats** | 1 | How many times the target model marks each case in each iteration. More repeats show how consistent the model is, at a higher cost. |
+| **Rounds without improvement** | 2 | Stop after this many rewrites in a row that do not beat the best prompt so far. |
+| **Repeats** | 1 | How many times the target model marks each case in each round. More repeats show how consistent the model is, at a higher cost. |
 | **Unseen cases %** | 25 | The share of cases kept hidden from the coach. |
 | **Responses to generate** | 10 | How many responses the coach writes for you in step 2. |
 | **Coach may edit the mark scheme** | Off | If ticked, the coach may rewrite the mark scheme as well as the AI prompt. Otherwise only the AI prompt changes. |
@@ -150,21 +152,21 @@ page, so case 7 on one page is case 7 on the other.
 
 There are three kinds of case.
 
-### Anchor cases (written by you)
+### Your own examples
 
-Choose **Add anchor case** and type a response, the mark you would give and the feedback you would
-write. Anchors set the standard:
+Choose **Add your own example** and type a response, the mark you would give and the feedback you
+would write. Your own examples set the standard:
 
 - they are always shown to the coach (always coached, never unseen),
 - their feedback is used as the style example when the coach writes cases.
 
-A good first anchor is a nonsense response, for example:
+A good first example is a nonsense response, for example:
 
 - Response: `asdf qwerty`
 - Expected mark: 0
 - Expected feedback: *That is a nonsense response, zero marks.*
 
-Add anchors for the answers you care most about: a model full-marks answer, a typical partial
+Add examples for the answers you care most about: a model full-marks answer, a typical partial
 answer, a common misconception.
 
 ### Generated cases (written by the coach)
@@ -194,22 +196,23 @@ when generating. The coach proposes a mark and feedback for each.
 
 Before coaching, check every case. The coach's expectations are a starting point, not the truth.
 
-- The **Source** column shows where a case came from (Anchor, Coach, Sample response) and whether
+- The **Source** column shows where a case came from (Your example, Coach, Sample response) and whether
   its expectation was set by you (*Checked*) or the coach (*Coach*). Cases marked *Needs a mark*
   must be given an expected mark before you can continue.
 - Edit a case to correct its mark or feedback. Saving it marks the expectation as checked by you.
 - Delete cases that are unrealistic or duplicates.
 - **Lock** a case to keep its group when groups are reassigned.
-- **Assign groups** puts the **Unseen cases %** share of the cases into the unseen group at random.
-  Anchors and locked cases keep their group.
+- **Groups** (collapsed below the buttons): **Assign groups** puts the **Unseen cases %** share of
+  the cases into the unseen group at random. Your own examples and locked cases keep their group.
+  You don't need to do this: groups are assigned when you confirm, if no case is unseen yet.
 
 Expected feedback is judged on whether the target model makes the same judgement and key points,
 not on exact wording, so write the feedback you want students to receive, in the tone and length
 you want.
 
-### Confirm the cases
+### Confirm the cases and start
 
-Choose **Confirm cases**. The button is disabled until:
+Choose **Confirm cases and start coaching**. The button is disabled until:
 
 - there is at least one case,
 - no case still needs a mark,
@@ -218,20 +221,19 @@ Choose **Confirm cases**. The button is disabled until:
   [Cost and the call limit](#cost-and-the-call-limit)).
 
 If the session has an unseen cases percentage but no unseen cases yet, groups are assigned when you
-confirm. The session becomes *Ready*. To change the cases after confirming, choose
-**Edit cases again**.
+confirm. Coaching is then queued at once and the session page opens.
 
 ## Step 3: Run the coaching
 
-On the session page, choose **Start coaching**. The session is queued and runs in the background.
-You can leave the page; it updates while the session runs, showing the current stage and how many
+Coaching runs in the background. If a session is *Ready* (for example after you changed its
+settings or models), choose **Start coaching** on the session page. You can leave the page; it updates while the session runs, showing the current stage and how many
 of the estimated calls are done. **Cancel** stops the session between calls.
 
 What happens:
 
-1. **Baseline (iteration 0).** The target model marks every case with the question's original
+1. **Baseline (round 0).** The target model marks every case with the question's original
    prompt. The judge compares each piece of feedback with the expected feedback. Each case gets a
-   score, and the iteration gets a score on coached cases and a score on unseen cases.
+   score, and the round gets a score on coached cases and a score on unseen cases.
 2. **Rewrite.** The coach is shown the question, the model answer, the current prompt and mark
    scheme, the full prompt the target model received for one response (so it does not repeat the
    AIText template), the coached cases with the expected and actual marks and feedback (worst first),
@@ -239,17 +241,18 @@ What happens:
    allowed) with a short rationale.
 3. **Check.** The rewrite is rejected if it is empty, too long, or drops `{{response}}` from a
    prompt that uses it. The coach gets one retry; a second failure is recorded as a failed
-   iteration.
+   round.
 4. **Test.** The target model marks every case, coached and unseen, with the new prompt, and the
-   iteration is scored.
+   round is scored.
 5. **Repeat.** Each rewrite starts from the **best** prompt so far, not the latest one.
 
 Coaching stops when:
 
 - **Target score reached**: the best prompt's score on coached cases **and** on unseen cases both
   reach the target score (with no unseen cases, the score on coached cases alone),
-- **No further improvement**: the last *patience* rewrites did not beat the best prompt,
-- **Maximum iterations**: the coach has made the maximum number of rewrites, or
+- **No further improvement**: the last *rounds without improvement* rewrites did not beat the best
+  prompt,
+- **Maximum rounds**: the coach has made the maximum number of rewrites, or
 - **Nothing could be scored**: every attempt failed.
 
 Requiring both scores to reach the target stops a lucky perfect score on a handful of unseen
@@ -268,7 +271,7 @@ The session page shows a summary of the session, an outcome box, then two tables
 Once coaching has stopped, the **Outcome** box says in plain words:
 
 - why the coaching stopped (for example *Target score reached*),
-- which iteration is best, and its scores on unseen and on coached cases (only coached, if there
+- which round is best, and its scores on unseen and on coached cases (only coached, if there
   are no unseen cases) compared
   with the original prompt's; if no rewrite beat the original, it says so, and whether the
   original already reaches the target score,
@@ -276,31 +279,31 @@ Once coaching has stopped, the **Outcome** box says in plain words:
   original prompt,
 - whether the target model marks too generously or too harshly on average, and by how many marks.
 
-### Iterations
+### Rounds
 
-One row per iteration:
+One row per round:
 
 | Column | Meaning |
 |---|---|
-| **Iteration** | 0 is the original prompt. The best iteration is marked. |
+| **Round** | 0 is the original prompt. The best round is marked. |
 | **Score on coached cases** | Average case score on the coached cases. Shows how well the prompt fits the cases it was tuned on. |
-| **Score on unseen cases** | Average case score on the unseen cases. Shows how well the prompt works on responses the coach never saw. The best iteration is the one with the highest score on unseen cases, with the score on coached cases as tiebreak. |
+| **Score on unseen cases** | Average case score on the unseen cases. Shows how well the prompt works on responses the coach never saw. The best round is the one with the highest score on unseen cases, with the score on coached cases as tiebreak. |
 | **Coach's rationale** | What the coach changed and why. |
-| **Coach tokens (in / out)** | Tokens used by the coach's rewrite in this iteration. This does not include the target model's or the judge's calls. Shown only to users who can choose models. |
+| **Coach tokens (in / out)** | Tokens used by the coach's rewrite in this round. This does not include the target model's or the judge's calls. Shown only to users who can choose models. |
 
-A dash means there is no score: the session has no unseen cases, or the iteration failed. For
-later iterations, the change from the original prompt's score is shown in brackets, for example
+A dash means there is no score: the session has no unseen cases, or the round failed. For
+later rounds, the change from the original prompt's score is shown in brackets, for example
 *0.86 (+0.34)*.
 
 A score on coached cases much higher than on unseen cases suggests the prompt has been fitted to
 the coached cases and does not generalise. With only a few unseen cases their score can jump a lot from
-one iteration to the next, so add more cases if it does.
+one round to the next, so add more cases if it does.
 
-Select an iteration to see its details below.
+Select a round to see its details below.
 
-### Iteration details
+### Round details
 
-For the selected iteration (the best one by default) you see:
+For the selected round (the best one by default) you see:
 
 - the **AI prompt**, with lines removed from the original highlighted on the left and lines added
   on the right,
@@ -326,17 +329,17 @@ The table ends with a **summary row for each group**:
 - **Expected mark given in N of M attempts**: how often the target model gave exactly the expected
   mark.
 - **Average judge score**: how well the feedback matched, out of 2.
-- **Group score**: the iteration's score on the coached or on the unseen cases.
+- **Group score**: the round's score on the coached or on the unseen cases.
 
 Marks are shown to two decimal places.
 
 To find the problems quickly, choose **Show only the cases where the target model did not give the
 expected mark** above the table. It shows the cases with at least one wrong mark or failed attempt,
-and stays on when you select another iteration. The summary rows still count every case.
+and stays on when you select another round. The summary rows still count every case.
 
 ## Step 5: Save the improved prompt
 
-When you are happy with an iteration, select it and choose **Save as new question version**.
+When you are happy with a round, select it and choose **Save as new question version**.
 After you confirm, its AI prompt and mark scheme are saved as a **new version** of the question:
 
 - the current version is kept, so nothing is lost,
@@ -345,10 +348,10 @@ After you confirm, its AI prompt and mark scheme are saved as a **new version** 
 
 The button is not shown when:
 
-- the iteration is the original prompt (*This is the original prompt and mark scheme, so saving it
-  would not change the question.* If it is the best iteration, the target model already marks well
+- the round is the original prompt (*This is the original prompt and mark scheme, so saving it
+  would not change the question.* If it is the best round, the target model already marks well
   with the current prompt),
-- the iteration failed or was not scored,
+- the round failed or was not scored,
 - the question has a newer version than the one the session coached; start a new session on the
   latest version,
 - a prompt from this session has already been saved,
@@ -363,7 +366,7 @@ You can always copy the prompt from the results page and paste it into the quest
 Choose **Edit settings** on the session page, or **Edit** in the session list. You can change:
 
 - the name,
-- the target score, maximum iterations and patience,
+- the target score, maximum rounds and rounds without improvement,
 - the repeats,
 - whether the coach may edit the mark scheme,
 - the unseen cases percentage and the number of responses to generate, but only while the cases are
@@ -371,11 +374,11 @@ Choose **Edit settings** on the session page, or **Edit** in the session list. Y
 
 What happens when you save:
 
-- **Changing the repeats deletes all iterations and their results.** Scores from a different
+- **Changing the repeats deletes all rounds and their results.** Scores from a different
   number of repeats cannot be compared. The cases are kept and the session goes back to *Ready*.
 - **A finished session that could now go on** (for example after you raise the target score, the
-  maximum iterations or the patience) goes back to *Ready*. **Resume coaching** carries on from the
-  best prompt so far; the earlier iterations are kept.
+  maximum rounds or the rounds without improvement) goes back to *Ready*. **Resume coaching** carries on from the
+  best prompt so far; the earlier rounds are kept.
 - Otherwise the settings are simply saved.
 
 Settings cannot be changed while cases are being generated or coaching is queued or running.
@@ -385,16 +388,16 @@ Settings cannot be changed while cases are being generated or coaching is queued
 Choose **Change models** (only if you are allowed to choose models, and not with the AI manager
 backend):
 
-- changing only the **coach** keeps the iterations,
+- changing only the **coach** keeps the rounds,
 - changing the **target model** or the **judge** (including the coach when it is also the judge)
-  deletes all iterations and their results, because scores from different models cannot be
+  deletes all rounds and their results, because scores from different models cannot be
   compared. The cases are kept.
 
 ### Run again
 
 A finished session can be coached again from the original prompt with **Run again**. This is
 useful when the target model's output varies from run to run, or after something outside the
-session has changed, such as the site's system instruction. After you confirm, all iterations and
+session has changed, such as the site's system instruction. After you confirm, all rounds and
 their results are deleted, the cases, settings and models are kept, and coaching is queued at once.
 
 If the session is over the call limit, **Run again** is disabled and nothing is deleted.
@@ -404,7 +407,7 @@ If the session is over the call limit, **Run again** is disabled and nothing is 
 - **Resume coaching** continues a session that failed, was cancelled, or was sent back to *Ready* by
   a settings change, from where it stopped.
 - **Cancel** stops a running or queued session between calls. Generated cases go back to draft.
-- **Delete** (in the session list) removes the session, its cases, iterations and results. The
+- **Delete** (in the session list) removes the session, its cases, rounds and results. The
   question is not changed.
 
 ## How scores are calculated
@@ -434,11 +437,11 @@ Every case marked by the target model costs one target call and one judge call. 
 costs one coach call. The estimate for a whole session is:
 
 ```
-calls per iteration = cases × repeats × 2
-estimated total     = calls per iteration + maximum iterations × (calls per iteration + 1)
+calls per round = cases × repeats × 2
+estimated total     = calls per round + maximum rounds × (calls per round + 1)
 ```
 
-For example, 13 cases, 2 repeats and 10 iterations: 13 × 2 × 2 = 52 per iteration, and
+For example, 13 cases, 2 repeats and 10 rounds: 13 × 2 × 2 = 52 per round, and
 52 + 10 × 53 = 582 calls. The estimate is a maximum; a session that reaches its target early uses
 fewer. Case generation is not included.
 
@@ -446,7 +449,7 @@ The site administrator can set **Maximum calls per session**. A session above it
 confirmed, started, resumed or run again. The page then shows the estimate and how it was worked
 out, with links to:
 
-- **Edit settings**, to lower the repeats or the maximum iterations,
+- **Edit settings**, to lower the repeats or the maximum rounds,
 - **Cases**, to remove cases,
 - **Raise the call limit** (site administrators only).
 
@@ -459,7 +462,7 @@ session, which can be resumed later.
 |---|---|---|
 | **Draft** | Cases are being added and reviewed. | Add, generate, edit and delete cases; confirm them. |
 | **Generating cases** | The coach is writing cases in the background. | Wait, or cancel. |
-| **Ready** | Cases confirmed. | Start or resume coaching; edit cases again. |
+| **Ready** | Cases confirmed, but coaching not started, for example after a settings change. | Start or resume coaching; edit cases again. |
 | **Queued** | Waiting for cron to run the coaching task. | Wait, or cancel. |
 | **Running** | Coaching in progress. | Watch progress, or cancel. |
 | **Done** | Coaching stopped by one of the stopping rules. | Read results, save a prompt, edit settings, run again. |
@@ -470,7 +473,7 @@ session, which can be resumed later.
 
 - **Check the expected marks.** The coach tunes the prompt towards your expectations. A wrong
   expected mark teaches the target model the wrong thing.
-- **Use anchors for the cases that matter most.** Anchors are always coached cases and set the
+- **Write your own examples for the cases that matter most.** They are always coached cases and set the
   feedback style for generated cases.
 - **Have enough unseen cases.** With two or three unseen cases a single response decides their
   score. Ten or more cases in total and 25% unseen cases give a steadier result.
@@ -482,7 +485,7 @@ session, which can be resumed later.
   three repeats show whether a prompt works reliably, at a higher cost.
 - **Use a separate judge if you can.** It reduces the chance of the coach preferring feedback in its
   own style.
-- **Compare against the original.** If iteration 0 is already the best, the question's prompt
+- **Compare against the original.** If round 0 is already the best, the question's prompt
   already works well with the target model, and there is nothing to change.
 - **Keep the output format alone.** The AIText template sets the output format; the coach is told
   not to change it, and you should not add format instructions to the AI prompt either.
@@ -492,11 +495,11 @@ session, which can be resumed later.
 | Problem | Cause and fix |
 |---|---|
 | The session stays at *Queued* or *Generating cases*. | Cron is not running, or the ad hoc task queue is busy. Ask your administrator. |
-| *The estimated number of AI calls is above the limit.* | Lower the repeats or maximum iterations in **Edit settings**, remove cases, or ask an administrator to raise **Maximum calls per session**. |
+| *The estimated number of AI calls is above the limit.* | Lower the repeats or maximum rounds in **Edit settings**, remove cases, or ask an administrator to raise **Maximum calls per session**. |
 | *Some cases still need an expected mark.* | Edit the cases marked *Needs a mark* and give them a mark. |
-| *At least one case must be in the coached group.* | Move a case to the coached group, or add an anchor. |
-| Coaching stops straight after iteration 0 with *Target score reached*. | The original prompt already meets the target. Raise the target score in **Edit settings** and resume, or add harder cases. |
-| *This is the original prompt and mark scheme, so saving it would not change the question.* | You selected iteration 0. Select a later iteration to save it. |
+| *At least one case must be in the coached group.* | Move a case to the coached group, or add your own example. |
+| Coaching stops straight after round 0 with *Target score reached*. | The original prompt already meets the target. Raise the target score in **Edit settings** and resume, or add harder cases. |
+| *This is the original prompt and mark scheme, so saving it would not change the question.* | You selected round 0. Select a later round to save it. |
 | *The question has a newer version than the one this session coached.* | The question was edited after the session was created. Start a new session on the latest version. |
 | *The session stopped: …* | An AI provider or quota error. Fix the problem and choose **Resume coaching**. |
 | *Not marked* in the results. | The response is outside the question's word limits, so AIText would not mark it either. |
@@ -569,7 +572,7 @@ by users or the coach, not real student answers), the prompts tried and the mark
 models gave. Sample responses imported from a question are copied into the session's cases.
 
 Test responses and question content are sent to the AI models you choose. Do not paste real
-student answers containing personal information into anchor cases unless your AI provider
+student answers containing personal information into your own examples unless your AI provider
 agreement allows it.
 
 The plugin implements the Moodle privacy API: a user's data can be exported, and on deletion the
@@ -580,15 +583,16 @@ sessions are anonymised.
 | Term | Meaning |
 |---|---|
 | **AI prompt** | The marking instructions of an AIText question. The part Prompt coach rewrites. |
-| **Mark scheme** | The AIText question's list of how marks are earned. Rewritten only if allowed. |
-| **Anchor** | A case you write and mark yourself. Always coached. |
-| **Baseline** | Iteration 0: the original prompt, scored before any rewrite. |
-| **Best iteration** | The iteration with the highest score on unseen cases (score on coached cases as tiebreak). Not necessarily the last one. |
+| **Baseline** | Round 0: the original prompt, scored before any rewrite. |
+| **Best round** | The round with the highest score on unseen cases (score on coached cases as tiebreak). Not necessarily the last one. |
 | **Case score** | 0 to 1: how closely the target model matched the expected mark and feedback for one case. |
 | **Coach** | The large model that writes cases and rewrites the prompt. |
 | **Coached cases** | Cases shown to the coach when it rewrites. In machine learning terms, the training set. |
 | **Judge** | The model that compares feedback with the expected feedback. |
-| **Patience** | How many rewrites in a row without improvement before coaching stops. |
-| **Repeats** | How many times each case is marked per iteration. |
+| **Mark scheme** | The AIText question's list of how marks are earned. Rewritten only if allowed. |
+| **Repeats** | How many times each case is marked per round. |
+| **Round** | One version of the prompt and its scores. Round 0 is the original prompt. Called an iteration in earlier versions. |
+| **Rounds without improvement** | How many rewrites in a row without improvement before coaching stops. |
 | **Target model** | The small model the prompt is tuned for. |
 | **Unseen cases** | Cases the coach never sees, used to choose the best prompt fairly. In machine learning terms, the holdout set. |
+| **Your own example** | A case you write and mark yourself. Always coached. Called an anchor in earlier versions. |

@@ -40,4 +40,22 @@ final class session_page_test extends \basic_testcase {
         $this->assertSame([true], array_column($old, 1));
         $this->assertSame([true], array_column($new, 1));
     }
+
+    /**
+     * The step follows the status, and a saved prompt finishes all four steps.
+     */
+    public function test_current_step(): void {
+        $step = fn(string $status, ?int $applied = null) => session_page::current_step(
+            (object) ['status' => $status, 'appliedquestionid' => $applied]
+        );
+        $this->assertSame(1, $step(session_manager::STATUS_DRAFT));
+        $this->assertSame(1, $step(session_manager::STATUS_GENERATING));
+        $this->assertSame(2, $step(session_manager::STATUS_READY));
+        $this->assertSame(2, $step(session_manager::STATUS_QUEUED));
+        $this->assertSame(2, $step(session_manager::STATUS_RUNNING));
+        $this->assertSame(2, $step(session_manager::STATUS_FAILED));
+        $this->assertSame(2, $step(session_manager::STATUS_CANCELLED));
+        $this->assertSame(3, $step(session_manager::STATUS_DONE));
+        $this->assertSame(5, $step(session_manager::STATUS_DONE, 42));
+    }
 }
