@@ -136,6 +136,7 @@ class llm_client {
      * @return array|null null if there is no decodable object
      */
     public static function extract_json(string $text): ?array {
+        // phpcs:ignore moodle.Strings.ForbiddenStrings.Found -- Markdown code fences.
         $text = trim(preg_replace('/^```(?:json)?\s*|\s*```$/m', '', $text));
         $start = strpos($text, '{');
         if ($start === false) {

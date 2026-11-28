@@ -227,6 +227,7 @@ final class cases_test extends \advanced_testcase {
             // Import: the coach marks nothing, so every sample is pending.
             '{"cases": []}',
             // Generation batch 1 wrapped in prose and fences, then batch 2 after one bad reply.
+            // phpcs:ignore moodle.Strings.ForbiddenStrings.Found -- Markdown code fences.
             "Sure!\n```json\n" . json_encode(['cases' => $generated]) . "\n```",
             'not json',
             json_encode(['cases' => [['category' => 'full', 'response' => 'Batch two', 'marks' => 0, 'feedback' => 'ok']]]),
