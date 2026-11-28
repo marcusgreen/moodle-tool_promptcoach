@@ -33,34 +33,35 @@ jobs:
             database: 'pgsql'
           - php: '8.3'
             moodle-branch: 'MOODLE_502_STABLE'
-            database: 'mariadb'
+            database: 'pgsql'
+          # Moodle 5.3 needs PostgreSQL 17, so test it on MariaDB as qtype_aitext does.
           - php: '8.4'
             moodle-branch: 'MOODLE_503_STABLE'
-            database: 'pgsql'
+            database: 'mariadb'
 
     steps:
       - name: Checkout
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           path: plugin
 
       # tool_promptcoach depends on qtype_aitext, which depends on the two aitext behaviours.
       - name: Checkout qtype_aitext
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: marcusgreen/moodle-qtype_aitext
           ref: main
           path: extra-plugins/aitext
 
       - name: Checkout qbehaviour_immediate_for_aitext
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: marcusgreen/moodle-qbehaviour_immediate_for_aitext
           ref: main
           path: extra-plugins/immediate_for_aitext
 
       - name: Checkout qbehaviour_deferred_for_aitext
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           repository: marcusgreen/moodle-qbehaviour_deferred_for_aitext
           ref: main

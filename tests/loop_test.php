@@ -122,6 +122,7 @@ final class loop_test extends \advanced_testcase {
     /**
      * Run the queued coaching task.
      *
+     * @param \stdClass $session
      * @return \stdClass the session afterwards
      */
     private function run_task(\stdClass $session): \stdClass {
