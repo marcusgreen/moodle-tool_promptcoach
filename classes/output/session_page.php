@@ -19,6 +19,7 @@ namespace tool_promptcoach\output;
 use html_writer;
 use moodle_url;
 use tool_promptcoach\case_manager;
+use tool_promptcoach\evaluator;
 use tool_promptcoach\session_manager;
 
 /**
@@ -241,6 +242,63 @@ class session_page {
             }
         }
         return [$oldlines, $newlines];
+    }
+
+    /**
+     * The result of the coaching in plain words: why it stopped, the best prompt against the
+     * original, and how the target model's marks compare with the expected marks.
+     *
+     * Empty while the session is queued or running, or before any iteration was scored.
+     *
+     * @param \stdClass $session
+     * @param \stdClass[] $iterations the session's iterations
+     * @return string HTML
+     */
+    public static function outcome(\stdClass $session, array $iterations): string {
+        global $OUTPUT;
+        $busy = in_array($session->status, [session_manager::STATUS_QUEUED, session_manager::STATUS_RUNNING]);
+        $best = $iterations[$session->bestiterationid] ?? null;
+        $baseline = current(array_filter($iterations, fn($iteration) => $iteration->iteration == 0)) ?: null;
+        if ($busy || !$best || !$baseline) {
+            return '';
+        }
+        $score = fn(?string $value) => $value === null ? '-' : format_float((float) $value, 2);
+        $paragraphs = [];
+        if ($session->status === session_manager::STATUS_DONE && $session->stage) {
+            $paragraphs[] = html_writer::tag('strong', s($session->stage));
+        }
+
+        if ($best->id == $baseline->id) {
+            $target = session_manager::get_settings($session)['target'];
+            $good = $best->trainscore !== null && (float) $best->trainscore >= $target
+                && ($best->holdoutscore === null || (float) $best->holdoutscore >= $target);
+            $paragraphs[] = get_string($good ? 'outcome_originalgood' : 'outcome_nobetter', 'tool_promptcoach');
+        } else {
+            $split = $best->holdoutscore !== null ? 'holdout' : 'train';
+            $paragraphs[] = get_string('outcome_best_' . $split, 'tool_promptcoach', [
+                'iteration' => $best->iteration,
+                'from' => $score($baseline->{$split . 'score'}),
+                'to' => $score($best->{$split . 'score'}),
+            ]);
+        }
+
+        $stats = evaluator::mark_stats($session, $best->id);
+        if ($stats['marked']) {
+            $original = evaluator::mark_stats($session, $baseline->id);
+            $paragraphs[] = $best->id == $baseline->id || !$original['marked']
+                ? get_string('outcome_exact', 'tool_promptcoach', $stats)
+                : get_string('outcome_exact_compare', 'tool_promptcoach', $stats + [
+                    'origexact' => $original['exact'],
+                    'origmarked' => $original['marked'],
+                ]);
+            $avgdiff = round($stats['avgdiff'], 2);
+            $bias = $avgdiff > 0 ? 'outcome_generous' : ($avgdiff < 0 ? 'outcome_harsh' : 'outcome_nobias');
+            $paragraphs[] = get_string($bias, 'tool_promptcoach', format_float(abs($avgdiff), 2, true, true));
+        }
+
+        $message = implode('', array_map(fn($text) => html_writer::tag('p', $text, ['class' => 'mb-1']), $paragraphs));
+        return $OUTPUT->heading(get_string('outcome', 'tool_promptcoach'), 3)
+            . $OUTPUT->notification($message, $best->id == $baseline->id ? 'info' : 'success', false);
     }
 
     /**

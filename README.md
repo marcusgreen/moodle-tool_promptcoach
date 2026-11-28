@@ -10,9 +10,9 @@ expects.
    responses, and responses written by the coach. Review them before running.
 3. The target model grades every case with the current prompt, exactly as AIText would. The coach
    compares the marks and feedback with the expected ones and rewrites the prompt. This repeats
-   until both the train and the holdout score reach the target score, the patience limit is
+   until both the score on coached cases and on unseen cases (hidden from the coach) reach the target score, the patience limit is
    reached or the iteration limit is reached.
-4. The best prompt (by holdout score) can be saved as a new version of the question.
+4. The best prompt (by score on unseen cases) can be saved as a new version of the question.
 
 Status: **alpha**. See the [user guide](docs/userdocs.md) for how to use it, and
 [PLAN.md](PLAN.md) for the design and milestones.
@@ -21,14 +21,14 @@ Status: **alpha**. See the [user guide](docs/userdocs.md) for how to use it, and
 The session list (**Coaching sessions**) links to each session; every session page has a
 **◄ Coaching sessions** link back to it.
 
-- **Results**: the session page shows the train and holdout score of each iteration, the prompt
+- **Results**: the session page shows the score on coached and on unseen cases of each iteration, the prompt
   changes compared with the original, and every case with the expected and the target model's mark
-  and feedback, the judge score and the case score. A summary row per split shows the average
+  and feedback, the judge score and the case score. A summary row per group shows the average
   difference from the expected mark (positive means the target model marks too generously), how
-  many attempts got the expected mark, the average judge score and the split score.
+  many attempts got the expected mark, the average judge score and the group score.
 - **Edit settings** (session page, or **Edit** in the session list): change the name, target
   score, maximum iterations, patience, repeats and whether the coach may edit the mark scheme. The
-  holdout percentage and number of generated cases can only be changed while the cases are a
+  unseen cases percentage and number of generated cases can only be changed while the cases are a
   draft. Changing the repeats deletes the iterations, because scores from a different number of
   repeats cannot be compared. If a finished session could go on with the new settings, for
   example with a higher target score, it goes back to ready and **Resume coaching** continues from

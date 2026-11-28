@@ -110,6 +110,35 @@ class evaluator {
     }
 
     /**
+     * How often the target model gave the expected mark in an iteration, and its average bias.
+     *
+     * Skipped and failed attempts are left out.
+     *
+     * @param \stdClass $session
+     * @param int $iterationid
+     * @return array ['marked' => int, 'exact' => int, 'avgdiff' => ?float] avgdiff is target mark minus
+     *     expected mark in marks, positive when the target model is too generous
+     */
+    public static function mark_stats(\stdClass $session, int $iterationid): array {
+        global $DB;
+        $expected = [];
+        foreach (case_manager::get_cases($session->id) as $case) {
+            $expected[$case->id] = (float) $case->expectedfraction;
+        }
+        $diffs = [];
+        foreach ($DB->get_records('tool_promptcoach_result', ['iterationid' => $iterationid]) as $r) {
+            if (!$r->skipped && $r->error === null && $r->fraction !== null && isset($expected[$r->caseid])) {
+                $diffs[] = ((float) $r->fraction - $expected[$r->caseid]) * $session->defaultmark;
+            }
+        }
+        return [
+            'marked' => count($diffs),
+            'exact' => count(array_filter($diffs, fn($diff) => abs($diff) < 0.005)),
+            'avgdiff' => $diffs ? array_sum($diffs) / count($diffs) : null,
+        ];
+    }
+
+    /**
      * Scores of an iteration from its stored results.
      *
      * Skipped attempts (outside the word limits) are ignored; a case with only skipped attempts

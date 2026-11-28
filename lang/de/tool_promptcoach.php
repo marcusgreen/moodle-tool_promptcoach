@@ -29,7 +29,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['addanchor'] = 'Ankerfall hinzufügen';
-$string['addanchor_desc'] = 'Ein Anker ist eine Antwort, die Sie selbst bewerten. Anker setzen den Maßstab: Sie werden dem Coach immer gezeigt, nie als Holdout verwendet, und ihr Feedback dient als Stilbeispiel, wenn der Coach Fälle schreibt. Zum Beispiel eine Unsinnsantwort wie „asdf qwerty“ mit 0 Punkten und dem Feedback „Das ist eine sinnlose Antwort, null Punkte.“';
+$string['addanchor_desc'] = 'Ein Anker ist eine Antwort, die Sie selbst bewerten. Anker setzen den Maßstab: Sie werden dem Coach immer gezeigt, nie den ungesehenen Fällen zugeordnet, und ihr Feedback dient als Stilbeispiel, wenn der Coach Fälle schreibt. Zum Beispiel eine Unsinnsantwort wie „asdf qwerty“ mit 0 Punkten und dem Feedback „Das ist eine sinnlose Antwort, null Punkte.“';
 $string['aimanagerpurposes'] = 'Einsatzzwecke im KI-Manager';
 $string['aimanagerpurposes_desc'] = 'Wird verwendet, wenn das KI-Backend local_ai_manager ist. Anfragen werden für diese Einsatzzwecke gestellt, der KI-Manager wählt das KI-Tool passend zu Mandant und Rolle der Person und wendet seine Kontingente an. Wählen Sie als Ziel den Einsatzzweck, mit dem AIText bewertet (normalerweise Feedback), und als Coach einen Einsatzzweck mit einem stärkeren Modell. Coach und Ziel müssen verschiedene KI-Tools verwenden.';
 $string['aimanagerused'] = 'Diese Einsatzzwecke wurden von der Administration festgelegt. Der KI-Manager wählt die KI-Tools dafür, und seine Kontingente gelten für jede Anfrage einer Sitzung.';
@@ -39,7 +39,7 @@ $string['allowapply_desc'] = 'Wenn aktiviert, können Nutzer/innen, die eine Fra
 $string['applied'] = 'Der Prompt wurde als neue Version der Frage gespeichert.';
 $string['appliedinfo'] = 'Ein abgestimmter Prompt aus dieser Sitzung wurde als neue Fragenversion gespeichert (Frage-ID {$a}).';
 $string['apply'] = 'Als neue Fragenversion speichern';
-$string['assignsplits'] = 'Aufteilung zuweisen ({$a} % Holdout)';
+$string['assignsplits'] = 'Gruppen zuweisen ({$a} % ungesehen)';
 $string['backend'] = 'KI-Backend';
 $string['backend_aimanager'] = 'KI-Manager (local_ai_manager)';
 $string['backend_coreai'] = 'Moodle-KI-Subsystem';
@@ -50,12 +50,12 @@ $string['by_human'] = 'Geprüft';
 $string['by_pending'] = 'Bewertung fehlt';
 $string['casecount'] = 'Zu erzeugende Antworten';
 $string['casecount_help'] = 'Wie viele Antworten der Coach schreibt, verteilt auf Kategorien wie volle Punktzahl, teilweise richtig, Fehlvorstellung, themenfremd, Unsinn und Prompt-Injection.';
-$string['casecounts'] = '{$a->total} ({$a->train} Training, {$a->holdout} Holdout)';
+$string['casecounts'] = '{$a->total} ({$a->train} gecoacht, {$a->holdout} ungesehen)';
 $string['casenumber'] = '#';
 $string['cases'] = 'Fälle';
 $string['casesaved'] = 'Fall gespeichert.';
 $string['casesconfirmed'] = 'Fälle bestätigt.';
-$string['casesconfirmed_splits'] = 'Fälle bestätigt. Kein Fall war im Holdout, daher wurden etwa {$a} % dorthin verschoben.';
+$string['casesconfirmed_splits'] = 'Fälle bestätigt. Kein Fall war in der Gruppe der ungesehenen Fälle, daher wurden etwa {$a} % dorthin verschoben.';
 $string['casescore'] = 'Fallwert';
 $string['casescore_help'] = 'Wie genau die Bewertung dieses Falls durch das Zielmodell mit der erwarteten Bewertung und dem erwarteten Feedback übereinstimmt, von 0 (keine Übereinstimmung) bis 1 (perfekte Übereinstimmung).
 
@@ -66,7 +66,7 @@ Für jeden Versuch:
 
 Die Versuche werden gemittelt. Bei Wiederholungen werden uneinheitliche Bewertungen bestraft: {$a->sdweight} × die Standardabweichung der Bewertungen (als Anteile) wird abgezogen. Ein fehlgeschlagener Versuch zählt als 0. Das Ergebnis liegt zwischen 0 und 1.
 
-Der Trainings- und der Holdout-Wert einer Iteration sind die Mittelwerte ihrer Fallwerte. Die Gewichte werden in den Plugin-Einstellungen festgelegt.';
+Die Werte einer Iteration auf gecoachten und auf ungesehenen Fällen sind die Mittelwerte ihrer Fallwerte. Die Gewichte werden in den Plugin-Einstellungen festgelegt.';
 $string['casesready'] = 'Die Fälle sind bestätigt und die Sitzung ist bereit für das Coaching.';
 $string['category'] = 'Kategorie';
 $string['category_full'] = 'Volle Punktzahl';
@@ -126,7 +126,7 @@ $string['err_nosessionaccess'] = 'Sie können diese Coaching-Sitzung nicht öffn
 $string['err_notaitext'] = 'Frage {$a} ist keine AIText-Frage.';
 $string['err_notdraft'] = 'Die Fälle dieser Sitzung können jetzt nicht geändert werden.';
 $string['err_nothingtogenerate'] = 'Wählen Sie Antworten zum Erzeugen oder Beispielantworten zum Importieren.';
-$string['err_notraincases'] = 'Mindestens ein Fall muss im Training sein.';
+$string['err_notraincases'] = 'Mindestens ein Fall muss in der Gruppe der gecoachten Fälle sein.';
 $string['err_notrerunnable'] = 'Nur eine abgeschlossene Sitzung kann erneut ausgeführt werden.';
 $string['err_notstartable'] = 'Diese Sitzung kann jetzt nicht gestartet werden.';
 $string['err_pendingcases'] = 'Einige Fälle brauchen noch eine erwartete Bewertung. Bearbeiten Sie sie vor dem Bestätigen.';
@@ -158,10 +158,10 @@ $string['hint_ratelimit'] = 'Der Anbieter begrenzt die Anfragen, auch nach erneu
 $string['hint_request'] = 'Der Anbieter hat diese Anfrage abgelehnt, zum Beispiel weil sie zu lang ist.';
 $string['hint_server'] = 'Der Anbieter hat Probleme, auch nach erneuten Versuchen. Versuchen Sie es später noch einmal.';
 $string['hint_unexpected'] = 'Der Anbieter war nicht erreichbar oder hat eine unlesbare Antwort gesendet. Prüfen Sie die Endpunkt-URL, die bei OpenAI-kompatiblen Diensten normalerweise auf /chat/completions endet.';
-$string['holdout'] = 'Holdout %';
-$string['holdout_help'] = 'Anteil der Fälle, die dem Coach verborgen bleiben. Der beste Prompt wird nach seinem Wert auf diesen Fällen gewählt. Das schützt vor einem Prompt, der nur zu den Fällen passt, die der Coach gesehen hat. Anker und gesperrte Fälle behalten ihre Zuordnung.';
-$string['holdoutscore'] = 'Holdout-Wert';
-$string['holdoutscore_help'] = 'Der durchschnittliche Fallwert (0 bis 1) auf den Holdout-Fällen, die der Coach nie sieht. Er zeigt, wie gut der Prompt bei Antworten funktioniert, auf die er nicht abgestimmt wurde. Die beste Iteration ist die mit dem höchsten Holdout-Wert, bei Gleichstand entscheidet der Trainingswert. Das Coaching endet, wenn sowohl der Holdout- als auch der Trainingswert den Zielwert erreichen. Bei wenigen Holdout-Fällen kann dieser Wert zwischen Iterationen stark schwanken. Ein Strich bedeutet, dass es keinen Wert gibt: Die Sitzung hat keine Holdout-Fälle oder die Iteration ist fehlgeschlagen.';
+$string['holdout'] = 'Ungesehene Fälle %';
+$string['holdout_help'] = 'Anteil der Fälle, die dem Coach verborgen bleiben. Der beste Prompt wird nach seinem Wert auf diesen ungesehenen Fällen gewählt. Das schützt vor einem Prompt, der nur zu den Fällen passt, die der Coach gesehen hat. Anker und gesperrte Fälle behalten ihre Gruppe.';
+$string['holdoutscore'] = 'Wert auf ungesehenen Fällen';
+$string['holdoutscore_help'] = 'Der durchschnittliche Fallwert (0 bis 1) auf den ungesehenen Fällen, die der Coach nie sieht. Er zeigt, wie gut der Prompt bei Antworten funktioniert, auf die er nicht abgestimmt wurde. Die beste Iteration ist die mit dem höchsten Wert auf ungesehenen Fällen, bei Gleichstand entscheidet der Wert auf gecoachten Fällen. Das Coaching endet, wenn beide Werte den Zielwert erreichen. Bei wenigen ungesehenen Fällen kann dieser Wert zwischen Iterationen stark schwanken. Ein Strich bedeutet, dass es keinen Wert gibt: Die Sitzung hat keine ungesehenen Fälle oder die Iteration ist fehlgeschlagen.';
 $string['importsamples'] = 'Auch die {$a} Beispielantworten der Frage bewerten';
 $string['iteration'] = 'Iteration';
 $string['iterationdetail'] = 'Iteration {$a}';
@@ -173,7 +173,7 @@ $string['judgement'] = 'Feedback-Urteil';
 $string['judgepurpose_desc'] = 'Der Einsatzzweck, mit dem der Bewerter Feedback vergleicht.';
 $string['judgesameascoach'] = 'Wie der Coach';
 $string['locked'] = 'Gesperrt';
-$string['locked_help'] = 'Gesperrte Fälle behalten ihre Zuordnung, wenn die Aufteilung neu zugewiesen wird.';
+$string['locked_help'] = 'Gesperrte Fälle behalten ihre Gruppe, wenn die Gruppen neu zugewiesen werden.';
 $string['loopsettings'] = 'Coaching-Einstellungen';
 $string['markoutof'] = 'Bewertung: {$a->mark} / {$a->max}';
 $string['markscheme'] = 'Bewertungsschema';
@@ -199,6 +199,16 @@ $string['nosessions'] = 'Es gibt noch keine Coaching-Sitzungen.';
 $string['notset'] = 'Nicht festgelegt';
 $string['original'] = 'Original';
 $string['originalprompt'] = 'Ursprünglicher Prompt';
+$string['outcome'] = 'Ergebnis';
+$string['outcome_best_holdout'] = 'Der beste Prompt ist Iteration {$a->iteration}. Auf Fällen, die der Coach nie gesehen hat, erreicht er {$a->to}, gegenüber {$a->from} mit dem ursprünglichen Prompt.';
+$string['outcome_best_train'] = 'Der beste Prompt ist Iteration {$a->iteration}. Auf den gecoachten Fällen erreicht er {$a->to}, gegenüber {$a->from} mit dem ursprünglichen Prompt.';
+$string['outcome_exact'] = 'Das Zielmodell vergab die erwartete Punktzahl in {$a->exact} von {$a->marked} Versuchen.';
+$string['outcome_exact_compare'] = 'Damit vergab das Zielmodell die erwartete Punktzahl in {$a->exact} von {$a->marked} Versuchen ({$a->origexact} von {$a->origmarked} mit dem ursprünglichen Prompt).';
+$string['outcome_generous'] = 'Im Durchschnitt vergab es {$a} Punkte mehr als erwartet, bewertet also zu großzügig.';
+$string['outcome_harsh'] = 'Im Durchschnitt vergab es {$a} Punkte weniger als erwartet, bewertet also zu streng.';
+$string['outcome_nobetter'] = 'Keine Überarbeitung des Coaches erzielte einen besseren Wert als der ursprüngliche Prompt, es gibt also nichts zu speichern. Fügen Sie Fälle hinzu, korrigieren Sie sie oder erlauben Sie mehr Iterationen.';
+$string['outcome_nobias'] = 'Im Durchschnitt entsprechen seine Punktzahlen den erwarteten.';
+$string['outcome_originalgood'] = 'Der ursprüngliche Prompt erreicht mit diesem Zielmodell bereits den Zielwert, es gibt also nichts zu speichern.';
 $string['patience'] = 'Geduld';
 $string['patience_help'] = 'Nach so vielen Iterationen in Folge ohne besseren Wert anhalten.';
 $string['pluginname'] = 'Prompt Coach';
@@ -251,16 +261,16 @@ $string['source'] = 'Quelle';
 $string['source_anchor'] = 'Anker';
 $string['source_generated'] = 'Coach';
 $string['source_imported'] = 'Beispielantwort';
-$string['split'] = 'Zuordnung';
+$string['split'] = 'Gruppe';
 $string['split_help'] = 'Zu welcher Gruppe der Fall gehört. Jeder Fall wird in jeder Iteration vom Zielmodell bewertet, aber die beiden Gruppen werden unterschiedlich verwendet.
 
-* Training: wird dem Coach mit Bewertung und Feedback gezeigt, wenn er den Prompt umschreibt. Der Trainingswert zeigt, wie gut ein Prompt zu diesen Fällen passt.
-* Holdout: wird dem Coach nie gezeigt. Die beste Iteration wird nach ihrem Holdout-Wert gewählt. Er zeigt, ob eine Umformulierung auch bei Antworten wirkt, die der Coach nicht gesehen hat, und nicht nur bei den Fällen, auf die sie abgestimmt wurde.
+* Gecoacht: wird dem Coach mit Bewertung und Feedback gezeigt, wenn er den Prompt umschreibt. Der Wert auf gecoachten Fällen zeigt, wie gut ein Prompt zu diesen Fällen passt.
+* Ungesehen: wird dem Coach nie gezeigt. Die beste Iteration wird nach ihrem Wert auf ungesehenen Fällen gewählt. Er zeigt, ob eine Umformulierung auch bei Antworten wirkt, die der Coach nicht gesehen hat, und nicht nur bei den Fällen, auf die sie abgestimmt wurde.
 
-Anker und gesperrte Fälle behalten ihre Zuordnung, wenn die Aufteilung neu zugewiesen wird.';
-$string['split_holdout'] = 'Holdout';
-$string['split_train'] = 'Training';
-$string['splitsassigned'] = 'Aufteilung zugewiesen.';
+Anker und gesperrte Fälle behalten ihre Gruppe, wenn die Gruppen neu zugewiesen werden.';
+$string['split_holdout'] = 'Ungesehen';
+$string['split_train'] = 'Gecoacht';
+$string['splitsassigned'] = 'Gruppen zugewiesen.';
 $string['stage_generate'] = 'Antworten werden geschrieben';
 $string['stage_grading'] = 'Iteration {$a}: Bewertung';
 $string['stage_import'] = 'Beispielantworten werden bewertet';
@@ -287,7 +297,7 @@ $string['summary_exact'] = 'Erwartete Punktzahl in {$a->exact} von {$a->marked} 
 $string['summary_judge'] = 'Durchschnitt {$a->score}/{$a->max}';
 $string['summary_markdiff'] = 'Durchschnittliche Abweichung vom Erwartungswert: {$a} Punkte';
 $string['target'] = 'Zielwert';
-$string['target_help'] = 'Anhalten, wenn sowohl der Trainings- als auch der Holdout-Wert diesen Betrag erreichen (0 bis 1). Ein Wert von 1 bedeutet, dass jede Bewertung und jedes Feedback übereinstimmten.';
+$string['target_help'] = 'Anhalten, wenn sowohl der Wert auf gecoachten als auch der Wert auf ungesehenen Fällen diesen Betrag erreichen (0 bis 1). Ein Wert von 1 bedeutet, dass jede Bewertung und jedes Feedback übereinstimmten.';
 $string['targetmodel'] = 'Zielmodell';
 $string['targetmodel_help'] = 'Das kleinere KI-Modell, für das der Prompt abgestimmt wird. Es bewertet jeden Fall genau wie AIText.';
 $string['targetpurpose_desc'] = 'Der Einsatzzweck, mit dem das Zielmodell bewertet. Verwenden Sie den Einsatzzweck von AIText, normalerweise Feedback, damit der Prompt für das Modell optimiert wird, das Ihre Lernenden bewertet.';
@@ -296,8 +306,8 @@ $string['taskfailed'] = 'Die Sitzung wurde angehalten: {$a} Beheben Sie das Prob
 $string['taskgeneratecases'] = 'Testfälle für den Prompt Coach erzeugen';
 $string['taskruncoaching'] = 'Prompt-Coaching-Sitzung ausführen';
 $string['toomanycalls_detail'] = 'Geschätzte Aufrufe: {$a->calls}, aus {$a->cases} Fällen, {$a->repeats} Wiederholungen und bis zu {$a->maxiterations} Iterationen.';
-$string['trainscore'] = 'Trainingswert';
-$string['trainscore_help'] = 'Der durchschnittliche Fallwert (0 bis 1) auf den Trainingsfällen. Der Coach sieht diese Fälle mit den erwarteten und den vom Zielmodell vergebenen Punkten und Feedbacks und schreibt den Prompt um, um sie zu verbessern. Dieser Wert zeigt also, wie gut der Prompt zu den Fällen passt, auf die er abgestimmt wurde. Er entscheidet bei Gleichstand des Holdout-Werts, und das Coaching endet erst, wenn sowohl der Trainings- als auch der Holdout-Wert den Zielwert erreichen. Ist der Trainingswert deutlich höher als der Holdout-Wert, passt der Prompt vermutlich zu den Trainingsfällen, aber nicht zu Antworten im Allgemeinen. Ein Strich bedeutet, dass die Iteration fehlgeschlagen ist und keinen Wert hat.';
+$string['trainscore'] = 'Wert auf gecoachten Fällen';
+$string['trainscore_help'] = 'Der durchschnittliche Fallwert (0 bis 1) auf den gecoachten Fällen. Der Coach sieht diese Fälle mit den erwarteten und den vom Zielmodell vergebenen Punkten und Feedbacks und schreibt den Prompt um, um sie zu verbessern. Dieser Wert zeigt also, wie gut der Prompt zu den Fällen passt, auf die er abgestimmt wurde. Er entscheidet bei Gleichstand des Werts auf ungesehenen Fällen, und das Coaching endet erst, wenn beide Werte den Zielwert erreichen. Ist der Wert auf gecoachten Fällen deutlich höher als auf ungesehenen, passt der Prompt vermutlich zu den gecoachten Fällen, aber nicht zu Antworten im Allgemeinen. Ein Strich bedeutet, dass die Iteration fehlgeschlagen ist und keinen Wert hat.';
 $string['tuneprompt'] = 'Prompt mit Prompt Coach optimieren';
 $string['tuneprompt_desc'] = 'Öffnet sich in einem neuen Tab. Prompt Coach verwendet die zuletzt gespeicherte Version dieser Frage, speichern Sie Ihre Änderungen also vorher.';
 $string['viewresults'] = 'Coaching-Ergebnisse anzeigen';

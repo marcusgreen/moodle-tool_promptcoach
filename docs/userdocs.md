@@ -60,8 +60,8 @@ tests again.
 | **Judge** | The model that decides whether the target model's feedback says the same thing as the expected feedback. By default this is the coach; a separate judge reduces the chance of the coach favouring its own wording. |
 | **Case** | One test response with the mark and feedback a good marker would give. |
 | **Iteration** | One version of the prompt and its scores. Iteration 0 is the question's original prompt; each later iteration is a rewrite by the coach. |
-| **Train cases** | Cases the coach sees, with the expected and actual marks, when it rewrites the prompt. |
-| **Holdout cases** | Cases the coach never sees. They show whether a rewrite works on responses it was not tuned on. |
+| **Coached cases** | Cases the coach sees, with the expected and actual marks, when it rewrites the prompt. |
+| **Unseen cases** | Cases the coach never sees. They show whether a rewrite works on responses it was not tuned on. |
 
 ## Before you start
 
@@ -130,10 +130,10 @@ Open **Coaching settings** to change how the coaching runs. The defaults suit mo
 | Setting | Default | What it does |
 |---|---|---|
 | **Maximum iterations** | 5 | The most rewrites the coach may try. |
-| **Target score** | 0.9 | Coaching stops when both the train and the holdout score of the best prompt reach this value (0 to 1). 1 means every mark and every piece of feedback matched. |
+| **Target score** | 0.9 | Coaching stops when both the best prompt's score on coached cases and its score on unseen cases reach this value (0 to 1). 1 means every mark and every piece of feedback matched. |
 | **Patience** | 2 | Stop after this many rewrites in a row that do not beat the best prompt so far. |
 | **Repeats** | 1 | How many times the target model marks each case in each iteration. More repeats show how consistent the model is, at a higher cost. |
-| **Holdout %** | 25 | The share of cases kept hidden from the coach. |
+| **Unseen cases %** | 25 | The share of cases kept hidden from the coach. |
 | **Responses to generate** | 10 | How many responses the coach writes for you in step 2. |
 | **Coach may edit the mark scheme** | Off | If ticked, the coach may rewrite the mark scheme as well as the AI prompt. Otherwise only the AI prompt changes. |
 
@@ -144,7 +144,7 @@ Choose **Create session**. The session starts as a *Draft* and the **Cases** pag
 The cases are the most important part of a session. The prompt can only ever be as good as the
 cases it is tested against, so take time to get them right.
 
-Each case has a response, an expected mark, expected feedback and a split (train or holdout). The
+Each case has a response, an expected mark, expected feedback and a group (coached or unseen). The
 **Cases** page shows them in a table, numbered from 1. The same numbers are used on the results
 page, so case 7 on one page is case 7 on the other.
 
@@ -155,7 +155,7 @@ There are three kinds of case.
 Choose **Add anchor case** and type a response, the mark you would give and the feedback you would
 write. Anchors set the standard:
 
-- they are always shown to the coach (always train, never holdout),
+- they are always shown to the coach (always coached, never unseen),
 - their feedback is used as the style example when the coach writes cases.
 
 A good first anchor is a nonsense response, for example:
@@ -199,9 +199,9 @@ Before coaching, check every case. The coach's expectations are a starting point
   must be given an expected mark before you can continue.
 - Edit a case to correct its mark or feedback. Saving it marks the expectation as checked by you.
 - Delete cases that are unrealistic or duplicates.
-- **Lock** a case to keep its split when splits are reassigned.
-- **Assign splits** puts the holdout percentage of cases into the holdout split at random. Anchors
-  and locked cases keep their split.
+- **Lock** a case to keep its group when groups are reassigned.
+- **Assign groups** puts the **Unseen cases %** share of the cases into the unseen group at random.
+  Anchors and locked cases keep their group.
 
 Expected feedback is judged on whether the target model makes the same judgement and key points,
 not on exact wording, so write the feedback you want students to receive, in the tone and length
@@ -213,11 +213,11 @@ Choose **Confirm cases**. The button is disabled until:
 
 - there is at least one case,
 - no case still needs a mark,
-- at least one case is in the train split,
+- at least one case is in the coached group,
 - the estimated number of AI calls is within the site limit (see
   [Cost and the call limit](#cost-and-the-call-limit)).
 
-If the session has a holdout percentage but no holdout cases yet, splits are assigned when you
+If the session has an unseen cases percentage but no unseen cases yet, groups are assigned when you
 confirm. The session becomes *Ready*. To change the cases after confirming, choose
 **Edit cases again**.
 
@@ -231,29 +231,29 @@ What happens:
 
 1. **Baseline (iteration 0).** The target model marks every case with the question's original
    prompt. The judge compares each piece of feedback with the expected feedback. Each case gets a
-   score, and the iteration gets a train score and a holdout score.
+   score, and the iteration gets a score on coached cases and a score on unseen cases.
 2. **Rewrite.** The coach is shown the question, the model answer, the current prompt and mark
    scheme, the full prompt the target model received for one response (so it does not repeat the
-   AIText template), the train cases with the expected and actual marks and feedback (worst first),
+   AIText template), the coached cases with the expected and actual marks and feedback (worst first),
    and the earlier attempts with their scores. It returns a new prompt (and mark scheme, if
    allowed) with a short rationale.
 3. **Check.** The rewrite is rejected if it is empty, too long, or drops `{{response}}` from a
    prompt that uses it. The coach gets one retry; a second failure is recorded as a failed
    iteration.
-4. **Test.** The target model marks every case, train and holdout, with the new prompt, and the
+4. **Test.** The target model marks every case, coached and unseen, with the new prompt, and the
    iteration is scored.
 5. **Repeat.** Each rewrite starts from the **best** prompt so far, not the latest one.
 
 Coaching stops when:
 
-- **Target score reached**: the best prompt's train score **and** holdout score both reach the
-  target score (with no holdout cases, the train score alone),
+- **Target score reached**: the best prompt's score on coached cases **and** on unseen cases both
+  reach the target score (with no unseen cases, the score on coached cases alone),
 - **No further improvement**: the last *patience* rewrites did not beat the best prompt,
 - **Maximum iterations**: the coach has made the maximum number of rewrites, or
 - **Nothing could be scored**: every attempt failed.
 
-Requiring both scores to reach the target stops a lucky perfect score on a handful of holdout
-cases from ending the coaching while the train cases are still marked badly.
+Requiring both scores to reach the target stops a lucky perfect score on a handful of unseen
+cases from ending the coaching while the coached cases are still marked badly.
 
 If a session stops because of an error (for example an AI provider that cannot be reached, or a
 quota that ran out), its status is *Failed* and the error is shown. Fix the problem and choose
@@ -261,7 +261,20 @@ quota that ran out), its status is *Failed* and the error is shown. Fix the prob
 
 ## Step 4: Read the results
 
-The session page shows a summary of the session, then two tables.
+The session page shows a summary of the session, an outcome box, then two tables.
+
+### Outcome
+
+Once coaching has stopped, the **Outcome** box says in plain words:
+
+- why the coaching stopped (for example *Target score reached*),
+- which iteration is best, and its score on unseen cases (or on coached cases, if there are no
+  unseen cases) compared
+  with the original prompt's; if no rewrite beat the original, it says so, and whether the
+  original already reaches the target score,
+- how often the target model gave exactly the expected mark with the best prompt, compared with the
+  original prompt,
+- whether the target model marks too generously or too harshly on average, and by how many marks.
 
 ### Iterations
 
@@ -270,15 +283,17 @@ One row per iteration:
 | Column | Meaning |
 |---|---|
 | **Iteration** | 0 is the original prompt. The best iteration is marked. |
-| **Train score** | Average case score on the train cases. Shows how well the prompt fits the cases it was tuned on. |
-| **Holdout score** | Average case score on the holdout cases. Shows how well the prompt works on responses the coach never saw. The best iteration is the one with the highest holdout score, with the train score as tiebreak. |
+| **Score on coached cases** | Average case score on the coached cases. Shows how well the prompt fits the cases it was tuned on. |
+| **Score on unseen cases** | Average case score on the unseen cases. Shows how well the prompt works on responses the coach never saw. The best iteration is the one with the highest score on unseen cases, with the score on coached cases as tiebreak. |
 | **Coach's rationale** | What the coach changed and why. |
 | **Coach tokens (in / out)** | Tokens used by the coach's rewrite in this iteration. This does not include the target model's or the judge's calls. |
 
-A dash means there is no score: the session has no holdout cases, or the iteration failed.
+A dash means there is no score: the session has no unseen cases, or the iteration failed. For
+later iterations, the change from the original prompt's score is shown in brackets, for example
+*0.86 (+0.34)*.
 
-A train score much higher than the holdout score suggests the prompt has been fitted to the train
-cases and does not generalise. With only a few holdout cases the holdout score can jump a lot from
+A score on coached cases much higher than on unseen cases suggests the prompt has been fitted to
+the coached cases and does not generalise. With only a few unseen cases their score can jump a lot from
 one iteration to the next, so add more cases if it does.
 
 Select an iteration to see its details below.
@@ -296,13 +311,13 @@ For the selected iteration (the best one by default) you see:
 |---|---|
 | **#** | The case number, the same as on the Cases page. |
 | **Response** | The test response. |
-| **Split** | Train or holdout. |
+| **Group** | Coached or unseen. |
 | **Expected** | The expected mark and feedback. |
 | **Target model** | The mark and feedback the target model gave, once per repeat. Responses outside the question's word limits are not marked, as in AIText, and show *Not marked*. |
 | **Feedback judgement** | The judge's score (0 to 2) and reason for each attempt. |
 | **Case score** | How closely the target model matched the expected mark and feedback, from 0 to 1. |
 
-The table ends with a **summary row for each split**:
+The table ends with a **summary row for each group**:
 
 - **Average difference from expected**: the average of (target mark − expected mark). A positive
   number means the target model marks too generously, a negative number too harshly. This shows
@@ -310,7 +325,7 @@ The table ends with a **summary row for each split**:
 - **Expected mark given in N of M attempts**: how often the target model gave exactly the expected
   mark.
 - **Average judge score**: how well the feedback matched, out of 2.
-- **Split score**: the train or holdout score of the iteration.
+- **Group score**: the iteration's score on the coached or on the unseen cases.
 
 Marks are shown to two decimal places.
 
@@ -346,7 +361,7 @@ Choose **Edit settings** on the session page, or **Edit** in the session list. Y
 - the target score, maximum iterations and patience,
 - the repeats,
 - whether the coach may edit the mark scheme,
-- the holdout percentage and the number of responses to generate, but only while the cases are
+- the unseen cases percentage and the number of responses to generate, but only while the cases are
   still a draft.
 
 What happens when you save:
@@ -399,7 +414,7 @@ Each attempt of the target model at a case is scored on two things:
 ```
 attempt score = mark weight × mark accuracy + (1 − mark weight) × feedback match
 case score    = average attempt score − consistency penalty × SD(marks over repeats)
-split score   = average case score over the cases in the split
+group score   = average case score over the cases in the group
 ```
 
 - The **mark weight** (default 0.7) and **consistency penalty** (default 0.5) are site settings.
@@ -450,10 +465,10 @@ session, which can be resumed later.
 
 - **Check the expected marks.** The coach tunes the prompt towards your expectations. A wrong
   expected mark teaches the target model the wrong thing.
-- **Use anchors for the cases that matter most.** Anchors are always used for training and set the
+- **Use anchors for the cases that matter most.** Anchors are always coached cases and set the
   feedback style for generated cases.
-- **Have enough holdout cases.** With two or three holdout cases a single response decides the
-  holdout score. Ten or more cases in total and a 25% holdout give a steadier result.
+- **Have enough unseen cases.** With two or three unseen cases a single response decides their
+  score. Ten or more cases in total and 25% unseen cases give a steadier result.
 - **Include prompt injection cases.** A prompt that a student can talk into full marks is not safe
   to use.
 - **Watch the average difference.** If the target model is consistently a little generous, the
@@ -474,7 +489,7 @@ session, which can be resumed later.
 | The session stays at *Queued* or *Generating cases*. | Cron is not running, or the ad hoc task queue is busy. Ask your administrator. |
 | *The estimated number of AI calls is above the limit.* | Lower the repeats or maximum iterations in **Edit settings**, remove cases, or ask an administrator to raise **Maximum calls per session**. |
 | *Some cases still need an expected mark.* | Edit the cases marked *Needs a mark* and give them a mark. |
-| *At least one case must be in the train split.* | Move a case to train, or add an anchor. |
+| *At least one case must be in the coached group.* | Move a case to the coached group, or add an anchor. |
 | Coaching stops straight after iteration 0 with *Target score reached*. | The original prompt already meets the target. Raise the target score in **Edit settings** and resume, or add harder cases. |
 | *This is the original prompt and mark scheme, so saving it would not change the question.* | You selected iteration 0. Select a later iteration to save it. |
 | *The question has a newer version than the one this session coached.* | The question was edited after the session was created. Start a new session on the latest version. |
@@ -561,14 +576,14 @@ sessions are anonymised.
 |---|---|
 | **AI prompt** | The marking instructions of an AIText question. The part Prompt coach rewrites. |
 | **Mark scheme** | The AIText question's list of how marks are earned. Rewritten only if allowed. |
-| **Anchor** | A case you write and mark yourself. Always train. |
+| **Anchor** | A case you write and mark yourself. Always coached. |
 | **Baseline** | Iteration 0: the original prompt, scored before any rewrite. |
-| **Best iteration** | The iteration with the highest holdout score (train score as tiebreak). Not necessarily the last one. |
+| **Best iteration** | The iteration with the highest score on unseen cases (score on coached cases as tiebreak). Not necessarily the last one. |
 | **Case score** | 0 to 1: how closely the target model matched the expected mark and feedback for one case. |
 | **Coach** | The large model that writes cases and rewrites the prompt. |
-| **Holdout** | Cases the coach never sees, used to choose the best prompt fairly. |
+| **Coached cases** | Cases shown to the coach when it rewrites. In machine learning terms, the training set. |
 | **Judge** | The model that compares feedback with the expected feedback. |
 | **Patience** | How many rewrites in a row without improvement before coaching stops. |
 | **Repeats** | How many times each case is marked per iteration. |
 | **Target model** | The small model the prompt is tuned for. |
-| **Train** | Cases shown to the coach when it rewrites. |
+| **Unseen cases** | Cases the coach never sees, used to choose the best prompt fairly. In machine learning terms, the holdout set. |

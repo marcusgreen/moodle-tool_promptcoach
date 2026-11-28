@@ -25,7 +25,7 @@
 defined('MOODLE_INTERNAL') || die();
 
 $string['addanchor'] = 'Add anchor case';
-$string['addanchor_desc'] = 'An anchor is a response you mark yourself. Anchors set the standard: they are always shown to the coach, never used as holdout, and their feedback is used as the style example when the coach writes cases. For example, a nonsense response such as "asdf qwerty" with 0 marks and the feedback "That is a nonsense response, zero marks."';
+$string['addanchor_desc'] = 'An anchor is a response you mark yourself. Anchors set the standard: they are always shown to the coach, never put in the unseen cases, and their feedback is used as the style example when the coach writes cases. For example, a nonsense response such as "asdf qwerty" with 0 marks and the feedback "That is a nonsense response, zero marks."';
 $string['aimanagerpurposes'] = 'AI manager purposes';
 $string['aimanagerpurposes_desc'] = 'Used when the AI backend is local_ai_manager. Requests are made for these purposes, and the AI manager picks the AI tool for each user\'s tenant and role and applies its quotas. Set the target to the purpose AIText marks with (normally Feedback) and the coach to a purpose that uses a stronger model. The coach and target purposes must use different AI tools.';
 $string['aimanagerused'] = 'These purposes are set by the site administrator. The AI manager chooses the AI tools for them, and its quotas apply to every request a session makes.';
@@ -35,7 +35,7 @@ $string['allowapply_desc'] = 'If enabled, users who can edit a question can save
 $string['applied'] = 'The prompt was saved as a new version of the question.';
 $string['appliedinfo'] = 'A coached prompt from this session was saved as a new question version (question id {$a}).';
 $string['apply'] = 'Save as new question version';
-$string['assignsplits'] = 'Assign splits ({$a}% holdout)';
+$string['assignsplits'] = 'Assign groups ({$a}% unseen)';
 $string['backend'] = 'AI backend';
 $string['backend_aimanager'] = 'AI manager (local_ai_manager)';
 $string['backend_coreai'] = 'Moodle AI subsystem';
@@ -46,12 +46,12 @@ $string['by_human'] = 'Checked';
 $string['by_pending'] = 'Needs a mark';
 $string['casecount'] = 'Responses to generate';
 $string['casecount_help'] = 'How many responses the coach writes, spread over categories such as full marks, partial, misconception, off-topic, nonsense and prompt injection.';
-$string['casecounts'] = '{$a->total} ({$a->train} train, {$a->holdout} holdout)';
+$string['casecounts'] = '{$a->total} ({$a->train} coached, {$a->holdout} unseen)';
 $string['casenumber'] = '#';
 $string['cases'] = 'Cases';
 $string['casesaved'] = 'Case saved.';
 $string['casesconfirmed'] = 'Cases confirmed.';
-$string['casesconfirmed_splits'] = 'Cases confirmed. No case was in the holdout set, so about {$a}% of them were moved there.';
+$string['casesconfirmed_splits'] = 'Cases confirmed. No case was in the unseen group, so about {$a}% of them were moved there.';
 $string['casescore'] = 'Case score';
 $string['casescore_help'] = 'How closely the target model\'s marking of this case matches the expected mark and feedback, from 0 (no match) to 1 (perfect match).
 
@@ -62,7 +62,7 @@ For each attempt:
 
 The attempts are averaged. With repeats, inconsistent marks are penalised: {$a->sdweight} × the standard deviation of the marks (as fractions) is subtracted. An attempt that failed counts as 0. The result is limited to 0..1.
 
-The train and holdout scores of an iteration are the averages of its case scores. The weights are set in the plugin settings.';
+The scores of an iteration on coached and on unseen cases are the averages of its case scores. The weights are set in the plugin settings.';
 $string['casesready'] = 'The cases are confirmed and the session is ready for coaching.';
 $string['category'] = 'Category';
 $string['category_full'] = 'Full marks';
@@ -122,7 +122,7 @@ $string['err_nosessionaccess'] = 'You cannot open this coaching session.';
 $string['err_notaitext'] = 'Question {$a} is not an AIText question.';
 $string['err_notdraft'] = 'The cases of this session cannot be changed now.';
 $string['err_nothingtogenerate'] = 'Choose some responses to generate, or sample responses to import.';
-$string['err_notraincases'] = 'At least one case must be in the train split.';
+$string['err_notraincases'] = 'At least one case must be in the coached group.';
 $string['err_notrerunnable'] = 'Only a finished session can be run again.';
 $string['err_notstartable'] = 'This session cannot be started now.';
 $string['err_pendingcases'] = 'Some cases still need an expected mark. Edit them before confirming.';
@@ -191,10 +191,10 @@ $string['hint_ratelimit'] = 'The provider is rate limiting requests, even after 
 $string['hint_request'] = 'The provider rejected this request, for example because it is too long.';
 $string['hint_server'] = 'The provider is having problems, even after retrying. Try again later.';
 $string['hint_unexpected'] = 'The provider could not be reached or sent a reply that could not be read. Check the endpoint URL, which normally ends in /chat/completions for OpenAI-compatible services.';
-$string['holdout'] = 'Holdout %';
-$string['holdout_help'] = 'Share of the cases kept hidden from the coach. The best prompt is chosen by its score on these cases, which guards against a prompt that only fits the cases the coach saw. Anchors and locked cases keep their split.';
-$string['holdoutscore'] = 'Holdout score';
-$string['holdoutscore_help'] = 'The average case score (0 to 1) on the holdout cases, which the coach never sees. It shows how well the prompt works on responses it was not tuned on. The best iteration is the one with the highest holdout score, with the train score as tiebreak. Coaching stops when both the holdout and the train score reach the target score. With only a few holdout cases this score can jump a lot between iterations. A dash means there is no score: the session has no holdout cases or the iteration failed.';
+$string['holdout'] = 'Unseen cases %';
+$string['holdout_help'] = 'Share of the cases kept hidden from the coach. The best prompt is chosen by its score on these unseen cases, which guards against a prompt that only fits the cases the coach saw. Anchors and locked cases keep their group.';
+$string['holdoutscore'] = 'Score on unseen cases';
+$string['holdoutscore_help'] = 'The average case score (0 to 1) on the unseen cases, which the coach never sees. It shows how well the prompt works on responses it was not tuned on. The best iteration is the one with the highest score on unseen cases, with the score on coached cases as tiebreak. Coaching stops when both scores reach the target score. With only a few unseen cases this score can jump a lot between iterations. A dash means there is no score: the session has no unseen cases or the iteration failed.';
 $string['importprompt'] = 'You are an experienced examiner helping to test an automated marking prompt.
 
 Mark each numbered student response to the question below. Give the mark you would award following the mark scheme (from 0 to {$a->maxmark}), the feedback you would give the student, and one category from: {$a->categories}. Write feedback in the same style and length as the examples. Your feedback must follow every rule in the marking instructions about what feedback may or may not contain, for example not giving away the answer.
@@ -256,7 +256,7 @@ Reply with a single JSON object and nothing else:
 $string['judgepurpose_desc'] = 'The purpose the judge uses to compare feedback.';
 $string['judgesameascoach'] = 'Same as the coach';
 $string['locked'] = 'Locked';
-$string['locked_help'] = 'Locked cases keep their split when splits are reassigned.';
+$string['locked_help'] = 'Locked cases keep their group when groups are reassigned.';
 $string['loopsettings'] = 'Coaching settings';
 $string['markoutof'] = 'Mark: {$a->mark} / {$a->max}';
 $string['markscheme'] = 'Mark scheme';
@@ -282,6 +282,16 @@ $string['nosessions'] = 'There are no coaching sessions yet.';
 $string['notset'] = 'Not set';
 $string['original'] = 'Original';
 $string['originalprompt'] = 'Original prompt';
+$string['outcome'] = 'Outcome';
+$string['outcome_best_holdout'] = 'The best prompt is iteration {$a->iteration}. On cases the coach never saw, it scores {$a->to}, compared with {$a->from} for the original prompt.';
+$string['outcome_best_train'] = 'The best prompt is iteration {$a->iteration}. On the coached cases, it scores {$a->to}, compared with {$a->from} for the original prompt.';
+$string['outcome_exact'] = 'The target model gave the expected mark in {$a->exact} of {$a->marked} attempts.';
+$string['outcome_exact_compare'] = 'With it, the target model gave the expected mark in {$a->exact} of {$a->marked} attempts ({$a->origexact} of {$a->origmarked} with the original prompt).';
+$string['outcome_generous'] = 'On average it gave {$a} marks more than expected, so it marks too generously.';
+$string['outcome_harsh'] = 'On average it gave {$a} marks less than expected, so it marks too harshly.';
+$string['outcome_nobetter'] = 'None of the coach\'s rewrites scored better than the original prompt, so there is nothing to save. Try adding or correcting cases, or allowing more iterations.';
+$string['outcome_nobias'] = 'On average its marks match the expected marks.';
+$string['outcome_originalgood'] = 'The original prompt already reaches the target score with this target model, so there is nothing to save.';
 $string['patience'] = 'Patience';
 $string['patience_help'] = 'Stop after this many iterations in a row without a better score.';
 $string['pluginname'] = 'Prompt coach';
@@ -387,16 +397,16 @@ $string['source'] = 'Source';
 $string['source_anchor'] = 'Anchor';
 $string['source_generated'] = 'Coach';
 $string['source_imported'] = 'Sample response';
-$string['split'] = 'Split';
+$string['split'] = 'Group';
 $string['split_help'] = 'Which group the case belongs to. Every case is marked by the target model in every iteration, but the two groups are used differently.
 
-* Train: shown to the coach, with the marks and feedback, when it rewrites the prompt. The train score shows how well a prompt fits these cases.
-* Holdout: never shown to the coach. The best iteration is chosen by its holdout score, which shows whether a rewrite works on responses the coach has not seen, rather than only on the cases it was tuned to.
+* Coached: shown to the coach, with the marks and feedback, when it rewrites the prompt. The score on coached cases shows how well a prompt fits these cases.
+* Unseen: never shown to the coach. The best iteration is chosen by its score on unseen cases, which shows whether a rewrite works on responses the coach has not seen, rather than only on the cases it was tuned to.
 
-Anchors and locked cases keep their split when splits are reassigned.';
-$string['split_holdout'] = 'Holdout';
-$string['split_train'] = 'Train';
-$string['splitsassigned'] = 'Splits assigned.';
+Anchors and locked cases keep their group when groups are reassigned.';
+$string['split_holdout'] = 'Unseen';
+$string['split_train'] = 'Coached';
+$string['splitsassigned'] = 'Groups assigned.';
 $string['stage_generate'] = 'Writing responses';
 $string['stage_grading'] = 'Iteration {$a}: marking';
 $string['stage_import'] = 'Marking sample responses';
@@ -423,7 +433,7 @@ $string['summary_exact'] = 'Expected mark given in {$a->exact} of {$a->marked} a
 $string['summary_judge'] = 'Average {$a->score}/{$a->max}';
 $string['summary_markdiff'] = 'Average difference from expected: {$a} marks';
 $string['target'] = 'Target score';
-$string['target_help'] = 'Stop when both the train score and the holdout score reach this value (0 to 1). A score of 1 means every mark and every piece of feedback matched.';
+$string['target_help'] = 'Stop when both the score on coached cases and the score on unseen cases reach this value (0 to 1). A score of 1 means every mark and every piece of feedback matched.';
 $string['targetmodel'] = 'Target model';
 $string['targetmodel_help'] = 'The smaller AI model the prompt is being tuned for. It marks each case exactly as AIText would.';
 $string['targetpurpose_desc'] = 'The purpose the target model marks with. Use the purpose AIText uses, normally Feedback, so the prompt is tuned for the model that marks your students.';
@@ -432,8 +442,8 @@ $string['taskfailed'] = 'The session stopped: {$a} Fix the problem, then resume.
 $string['taskgeneratecases'] = 'Generate prompt coach test cases';
 $string['taskruncoaching'] = 'Run prompt coaching session';
 $string['toomanycalls_detail'] = 'Estimated calls: {$a->calls}, from {$a->cases} cases, {$a->repeats} repeats and up to {$a->maxiterations} iterations.';
-$string['trainscore'] = 'Train score';
-$string['trainscore_help'] = 'The average case score (0 to 1) on the train cases. The coach sees these cases, with the expected and the target model\'s marks and feedback, and rewrites the prompt to improve them, so this score shows how well the prompt fits the cases it was tuned on. It breaks ties when two iterations have the same holdout score, and coaching stops only when both the train and the holdout score reach the target score. A train score much higher than the holdout score suggests the prompt fits the train cases but not responses in general. A dash means the iteration failed and has no score.';
+$string['trainscore'] = 'Score on coached cases';
+$string['trainscore_help'] = 'The average case score (0 to 1) on the coached cases. The coach sees these cases, with the expected and the target model\'s marks and feedback, and rewrites the prompt to improve them, so this score shows how well the prompt fits the cases it was tuned on. It breaks ties when two iterations have the same score on unseen cases, and coaching stops only when both scores reach the target score. A score on coached cases much higher than on unseen cases suggests the prompt fits the coached cases but not responses in general. A dash means the iteration failed and has no score.';
 $string['tuneprompt'] = 'Tune prompt with Prompt coach';
 $string['tuneprompt_desc'] = 'Opens in a new tab. Prompt coach uses the last saved version of this question, so save your changes first.';
 $string['viewresults'] = 'View coaching results';

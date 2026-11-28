@@ -34,6 +34,7 @@ require_once(__DIR__ . '/classes/fixtures.php');
 #[\PHPUnit\Framework\Attributes\CoversClass(evaluator::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(refiner::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(task\run_coaching::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(output\session_page::class)]
 final class loop_test extends \advanced_testcase {
     use fixtures;
 
@@ -176,6 +177,28 @@ final class loop_test extends \advanced_testcase {
             IGNORE_MULTIPLE
         );
         $this->assertStringContainsString('Be STRICT.', $sent);
+
+        // The original prompt gives full marks to everything: only "good" is marked as expected.
+        $original = evaluator::mark_stats($session, $iterations[0]->id);
+        $this->assertSame(5, $original['marked']);
+        $this->assertSame(1, $original['exact']);
+        $this->assertEqualsWithDelta(0.7 * $session->defaultmark, $original['avgdiff'], 1e-6);
+        $best = evaluator::mark_stats($session, $iterations[1]->id);
+        $this->assertSame(['marked' => 5, 'exact' => 5], array_slice($best, 0, 2));
+        $this->assertEqualsWithDelta(0.0, $best['avgdiff'], 1e-6);
+
+        $records = $DB->get_records('tool_promptcoach_iteration', ['sessionid' => $session->id]);
+        $outcome = output\session_page::outcome($session, $records);
+        $this->assertStringContainsString(get_string('stop_target', 'tool_promptcoach'), $outcome);
+        $this->assertStringContainsString(get_string('outcome_best_holdout', 'tool_promptcoach', [
+            'iteration' => 1,
+            'from' => format_float((float) $iterations[0]->holdoutscore, 2),
+            'to' => format_float(1, 2),
+        ]), $outcome);
+        $this->assertStringContainsString(get_string('outcome_exact_compare', 'tool_promptcoach', [
+            'exact' => 5, 'marked' => 5, 'origexact' => 1, 'origmarked' => 5,
+        ]), $outcome);
+        $this->assertStringContainsString(get_string('outcome_nobias', 'tool_promptcoach'), $outcome);
     }
 
     /**
@@ -194,6 +217,15 @@ final class loop_test extends \advanced_testcase {
         $this->assertEquals(0, $DB->get_field('tool_promptcoach_iteration', 'iteration', ['id' => $session->bestiterationid]));
         // The second rewrite is shown the first one in the history.
         $this->assertStringContainsString('Kinder.', $this->refineprompts[1]);
+
+        // The original stays best, and the outcome says so, with the target model's bias.
+        $records = $DB->get_records('tool_promptcoach_iteration', ['sessionid' => $session->id]);
+        $outcome = output\session_page::outcome($session, $records);
+        $this->assertStringContainsString(get_string('outcome_nobetter', 'tool_promptcoach'), $outcome);
+        $this->assertStringContainsString(
+            get_string('outcome_generous', 'tool_promptcoach', format_float(0.7 * $session->defaultmark, 2, true, true)),
+            $outcome
+        );
     }
 
     /**

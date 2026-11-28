@@ -174,7 +174,18 @@ if (!$iterations) {
     die();
 }
 
+echo session_page::outcome($session, $iterations);
+
 $score = fn(?string $value) => $value === null ? '-' : format_float((float) $value, 2);
+// Change of a score from the original prompt's, for the later iterations.
+$baseline = current(array_filter($iterations, fn($iteration) => $iteration->iteration == 0)) ?: null;
+$change = function (\stdClass $iteration, string $field) use ($baseline): string {
+    if (!$baseline || $iteration->iteration == 0 || $iteration->$field === null || $baseline->$field === null) {
+        return '';
+    }
+    $diff = round((float) $iteration->$field - (float) $baseline->$field, 2);
+    return ' ' . html_writer::span('(' . ($diff > 0 ? '+' : '') . format_float($diff, 2) . ')', 'text-muted small');
+};
 
 // Iterations.
 echo $OUTPUT->heading(get_string('iterations', 'tool_promptcoach'), 3);
@@ -198,8 +209,8 @@ foreach ($iterations as $iteration) {
     }
     $row = new html_table_row([
         $label,
-        $score($iteration->trainscore),
-        $score($iteration->holdoutscore),
+        $score($iteration->trainscore) . $change($iteration, 'trainscore'),
+        $score($iteration->holdoutscore) . $change($iteration, 'holdoutscore'),
         $rationale,
         $iteration->coachprompttokens === null ? '' : $iteration->coachprompttokens . ' / ' . $iteration->coachcompletiontokens,
     ]);
