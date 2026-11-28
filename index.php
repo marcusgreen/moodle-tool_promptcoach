@@ -104,6 +104,13 @@ if (!$sessions) {
     die();
 }
 
+// The original and the best round of each session, for the score column.
+$rounds = [];
+$fields = 'id, sessionid, iteration, trainscore, holdoutscore';
+foreach ($DB->get_records_list('tool_promptcoach_iteration', 'sessionid', array_keys($sessions), '', $fields) as $round) {
+    $rounds[$round->sessionid][$round->id] = $round;
+}
+
 $table = new html_table();
 $table->head = [
     get_string('sessionname', 'tool_promptcoach'),
@@ -112,6 +119,7 @@ $table->head = [
     get_string('targetmodel', 'tool_promptcoach'),
     get_string('date'),
     get_string('status'),
+    get_string('bestscore', 'tool_promptcoach') . $OUTPUT->help_icon('bestscore', 'tool_promptcoach'),
     get_string('actions'),
 ];
 $label = fn(string $name, ?string $model) => s($name . ($model ? ' (' . $model . ')' : ''));
@@ -144,6 +152,10 @@ foreach ($sessions as $session) {
         $label($session->targetname, $session->targetmodel),
         userdate($session->timecreated, get_string('strftimedatetimeshort', 'langconfig')),
         get_string('status_' . $session->status, 'tool_promptcoach'),
+        \tool_promptcoach\output\session_page::best_score(
+            $rounds[$session->id][$session->bestiterationid] ?? null,
+            current(array_filter($rounds[$session->id] ?? [], fn($round) => $round->iteration == 0)) ?: null
+        ),
         implode(' | ', $actions),
     ];
 }

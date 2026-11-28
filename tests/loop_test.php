@@ -35,6 +35,7 @@ require_once(__DIR__ . '/classes/fixtures.php');
 #[\PHPUnit\Framework\Attributes\CoversClass(refiner::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(task\run_coaching::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(output\session_page::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(local\notifier::class)]
 final class loop_test extends \advanced_testcase {
     use fixtures;
 
@@ -141,10 +142,22 @@ final class loop_test extends \advanced_testcase {
         $this->fakes(fn() => ['aiprompt' => 'Mark it. Be STRICT.', 'markscheme' => 'ignored', 'rationale' => 'Tighter.']);
 
         coach_loop::queue($session, $USER->id);
+        $sink = $this->redirectMessages();
         $session = $this->run_task($session);
 
         $this->assertSame(session_manager::STATUS_DONE, $session->status);
         $this->assertSame(get_string('stop_target', 'tool_promptcoach'), $session->stage);
+
+        // The user who started the run is told it finished.
+        $messages = $sink->get_messages();
+        $sink->close();
+        $this->assertCount(1, $messages);
+        $this->assertSame('coaching', $messages[0]->eventtype);
+        $this->assertEquals($USER->id, $messages[0]->useridto);
+        $this->assertSame(get_string('messagecoachingdone_subject', 'tool_promptcoach', 'Test'), $messages[0]->subject);
+
+        // Target model calls report 100 in and 20 out, the one rewrite 10 and 5; the judge is not counted.
+        $this->assertSame(['in' => 1010, 'out' => 205], output\session_page::tokens_used($session->id));
         $iterations = array_values($DB->get_records('tool_promptcoach_iteration', ['sessionid' => $session->id], 'iteration'));
         $this->assertCount(2, $iterations);
         $this->assertLessThan(0.95, (float) $iterations[0]->trainscore);

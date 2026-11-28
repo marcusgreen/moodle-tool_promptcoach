@@ -202,8 +202,14 @@ final class provider_call_test extends \advanced_testcase {
         ]);
         coach_loop::queue($session, $USER->id);
         $this->expectOutputRegex('/HTTP 401/');
+        $sink = $this->redirectMessages();
         $this->runAdhocTasks(task\run_coaching::class);
         $this->assertDebuggingCalledCount(2);
+        $messages = $sink->get_messages();
+        $sink->close();
+        $this->assertCount(1, $messages);
+        $this->assertSame(get_string('messagecoachingfailed_subject', 'tool_promptcoach', 'Test'), $messages[0]->subject);
+        $this->assertStringContainsString('HTTP 401', $messages[0]->fullmessage);
 
         $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
         $this->assertSame(session_manager::STATUS_FAILED, $session->status);

@@ -84,4 +84,59 @@ final class session_page_test extends \basic_testcase {
         $this->assertSame([], array_values(array_diff($sections, $ids[1])));
         $this->assertStringContainsString('<table class="generaltable table-sm">', $html);
     }
+
+    /**
+     * Words outside the longest common subsequence are marked; the parts join up to the texts.
+     */
+    public function test_diff_words(): void {
+        $old = "Give one mark for each point.\nBe kind.";
+        $new = "Give two marks for each correct point.\nBe kind.";
+        [$a, $b] = session_page::diff_words($old, $new);
+        $this->assertSame($old, implode('', array_column($a, 0)));
+        $this->assertSame($new, implode('', array_column($b, 0)));
+        $changed = fn(array $parts) => array_values(array_map(
+            fn($part) => $part[0],
+            array_filter($parts, fn($part) => $part[1])
+        ));
+        $this->assertSame(['one', 'mark'], $changed($a));
+        $this->assertSame(['two', 'marks', 'correct'], $changed($b));
+
+        // Texts too long to compare word by word are left to the line diff.
+        $long = str_repeat('word ', 600);
+        $this->assertNull(session_page::diff_words($long, $long . 'more'));
+        $this->assertStringContainsString('<ins', session_page::compare($long, $long . 'more', 'New'));
+    }
+
+    /**
+     * The best score uses unseen cases when there are any, with the change from the original.
+     */
+    public function test_best_score(): void {
+        $round = fn(int $id, ?string $train, ?string $holdout) => (object) [
+            'id' => $id, 'trainscore' => $train, 'holdoutscore' => $holdout,
+        ];
+        $this->assertSame('-', session_page::best_score(null, null));
+        $this->assertSame('-', session_page::best_score($round(1, null, null), null));
+        $html = session_page::best_score($round(2, '0.9', '0.8'), $round(1, '0.5', '0.6'));
+        $this->assertStringStartsWith('0.80 ', $html);
+        $this->assertStringContainsString('(+0.20)', $html);
+        $this->assertSame('0.70', session_page::best_score($round(1, '0.7', null), $round(1, '0.7', null)));
+    }
+
+    /**
+     * Work waiting longer than the limit without starting shows the cron warning.
+     */
+    public function test_waiting_notice(): void {
+        $session = fn(string $status, int $age, int $completed = 0) => (object) [
+            'status' => $status,
+            'completed' => $completed,
+            'timemodified' => time() - $age,
+        ];
+        $this->assertSame('', session_page::waiting_notice($session(session_manager::STATUS_QUEUED, 60)));
+        $this->assertSame('', session_page::waiting_notice($session(session_manager::STATUS_RUNNING, 3600)));
+        $this->assertSame('', session_page::waiting_notice($session(session_manager::STATUS_QUEUED, 3600, 3)));
+        $this->assertStringContainsString(
+            get_string('waitingforcron', 'tool_promptcoach', 10),
+            session_page::waiting_notice($session(session_manager::STATUS_GENERATING, 601))
+        );
+    }
 }

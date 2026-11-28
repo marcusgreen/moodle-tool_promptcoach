@@ -256,16 +256,18 @@ if (applier::enabled() && !in_array($session->status, [session_manager::STATUS_Q
         );
     }
 }
+echo html_writer::tag('h5', get_string('aiprompt', 'tool_promptcoach'));
+echo session_page::copy_button((string) $selected->aiprompt, 'tool_promptcoach_copyprompt', 'copyprompt');
 if ($selected->iteration == 0) {
-    echo html_writer::tag('h5', get_string('aiprompt', 'tool_promptcoach')) . session_page::pre($selected->aiprompt);
+    echo session_page::pre($selected->aiprompt);
 } else {
     echo html_writer::div(get_string('changeshighlighted', 'tool_promptcoach'), 'text-muted small mb-2');
     $newlabel = get_string('iterationdetail', 'tool_promptcoach', $selected->iteration);
-    echo html_writer::tag('h5', get_string('aiprompt', 'tool_promptcoach'))
-        . session_page::compare($session->origaiprompt, $selected->aiprompt, $newlabel);
+    echo session_page::compare($session->origaiprompt, $selected->aiprompt, $newlabel);
     if ((string) $selected->markscheme !== (string) $session->origmarkscheme) {
-        echo html_writer::tag('h5', get_string('markscheme', 'tool_promptcoach'))
-            . session_page::compare($session->origmarkscheme, $selected->markscheme, $newlabel);
+        echo html_writer::tag('h5', get_string('markscheme', 'tool_promptcoach'));
+        echo session_page::copy_button((string) $selected->markscheme, 'tool_promptcoach_copymarkscheme', 'copymarkscheme');
+        echo session_page::compare($session->origmarkscheme, $selected->markscheme, $newlabel);
     }
 }
 

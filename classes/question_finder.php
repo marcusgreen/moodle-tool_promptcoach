@@ -125,6 +125,29 @@ class question_finder {
     }
 
     /**
+     * AIText questions whose name contains some text, in any course.
+     *
+     * @param string $text
+     * @param int $limit most questions returned
+     * @return \stdClass[] keyed by question id, with id, name, samplecount, course (id) and categoryname
+     */
+    public static function search(string $text, int $limit = 50): array {
+        global $DB;
+        $text = trim($text);
+        if ($text === '') {
+            return [];
+        }
+        $sql = "SELECT q.id, q.name, qc.name AS categoryname, cm.course,
+                       (SELECT COUNT(1) FROM {qtype_aitext_sampleresponses} sr
+                         WHERE sr.question = q.id AND sr.response IS NOT NULL) AS samplecount
+                " . self::base_sql() . "
+                 AND " . $DB->sql_like('q.name', ':search', false) . "
+              ORDER BY q.name, q.id";
+        $params = self::base_params() + ['search' => '%' . $DB->sql_like_escape($text) . '%'];
+        return $DB->get_records_sql($sql, $params, 0, $limit);
+    }
+
+    /**
      * One AIText question, for starting a session from the question bank.
      *
      * @param int $questionid

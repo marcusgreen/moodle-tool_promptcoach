@@ -31,6 +31,7 @@ require_once(__DIR__ . '/classes/fixtures.php');
 #[\PHPUnit\Framework\Attributes\CoversClass(case_generator::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(task\generate_cases::class)]
 #[\PHPUnit\Framework\Attributes\CoversClass(output\case_editable::class)]
+#[\PHPUnit\Framework\Attributes\CoversClass(question_finder::class)]
 final class cases_test extends \advanced_testcase {
     use fixtures;
 
@@ -240,7 +241,13 @@ final class cases_test extends \advanced_testcase {
             (int) $DB->get_field('tool_promptcoach_session', 'total', ['id' => $session->id])
         );
         $this->expectOutputRegex('/cases stored/');
+        $sink = $this->redirectMessages();
         $this->runAdhocTasks(task\generate_cases::class);
+        $messages = $sink->get_messages();
+        $sink->close();
+        $this->assertCount(1, $messages);
+        $this->assertSame('cases', $messages[0]->eventtype);
+        $this->assertSame(get_string('messagecasesdone_subject', 'tool_promptcoach', 'Test'), $messages[0]->subject);
 
         $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
         $this->assertSame(session_manager::STATUS_DRAFT, $session->status);
@@ -275,7 +282,12 @@ final class cases_test extends \advanced_testcase {
         $this->fake_coach(['nope', 'still nope']);
         session_manager::queue_generation($session, 5, false, $USER->id);
         $this->expectOutputRegex('/failed/');
+        $sink = $this->redirectMessages();
         $this->runAdhocTasks(task\generate_cases::class);
+        $messages = $sink->get_messages();
+        $sink->close();
+        $this->assertCount(1, $messages);
+        $this->assertSame(get_string('messagecasesfailed_subject', 'tool_promptcoach', 'Test'), $messages[0]->subject);
 
         $session = $DB->get_record('tool_promptcoach_session', ['id' => $session->id]);
         $this->assertSame(session_manager::STATUS_DRAFT, $session->status);
@@ -378,5 +390,18 @@ final class cases_test extends \advanced_testcase {
         $this->expectOutputRegex('/cases stored/');
         $this->runAdhocTasks(task\generate_cases::class);
         $this->assertStringContainsString('these categories: nonsense, short.', $this->prompts[0]);
+    }
+
+    /**
+     * Questions are found by part of their name, in any case.
+     */
+    public function test_search_questions(): void {
+        global $DB;
+        $session = $this->create_session();
+        $name = $DB->get_field('question', 'name', ['id' => $session->questionid]);
+        $found = question_finder::search(\core_text::strtoupper(\core_text::substr($name, 1, 4)));
+        $this->assertArrayHasKey($session->questionid, $found);
+        $this->assertSame([], question_finder::search('no question is called this'));
+        $this->assertSame([], question_finder::search('  '));
     }
 }
