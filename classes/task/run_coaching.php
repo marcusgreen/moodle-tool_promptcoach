@@ -56,5 +56,6 @@ class run_coaching extends \core\task\adhoc_task {
             ]);
             mtrace('tool_promptcoach session ' . $sessionid . ' failed: ' . $e->getMessage());
         }
+        \tool_promptcoach\local\notifier::coaching_ended($sessionid, (int) $this->get_userid());
     }
 }

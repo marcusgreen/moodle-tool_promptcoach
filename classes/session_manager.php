@@ -498,8 +498,15 @@ class session_manager {
      * @param int $count responses to generate, 0 for none
      * @param bool $import also import the question's sample responses not imported yet
      * @param int $userid user the task runs as
+     * @param string[] $categories kinds of response to generate; empty for all
      */
-    public static function queue_generation(\stdClass $session, int $count, bool $import, int $userid): void {
+    public static function queue_generation(
+        \stdClass $session,
+        int $count,
+        bool $import,
+        int $userid,
+        array $categories = []
+    ): void {
         if ($session->status !== self::STATUS_DRAFT) {
             throw new moodle_exception('err_notdraft', 'tool_promptcoach');
         }
@@ -512,7 +519,12 @@ class session_manager {
             'lasterror' => null,
         ]);
         $task = new task\generate_cases();
-        $task->set_custom_data(['sessionid' => $session->id, 'count' => $count, 'import' => $import]);
+        $task->set_custom_data([
+            'sessionid' => $session->id,
+            'count' => $count,
+            'import' => $import,
+            'categories' => array_values($categories),
+        ]);
         $task->set_userid($userid);
         \core\task\manager::queue_adhoc_task($task);
     }

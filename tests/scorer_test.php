@@ -78,6 +78,7 @@ final class scorer_test extends \basic_testcase {
      */
     public function test_extract_json(): void {
         $this->assertSame(['a' => 1], llm_client::extract_json('{"a": 1}'));
+        // phpcs:ignore moodle.Strings.ForbiddenStrings.Found -- Markdown code fences.
         $this->assertSame(['a' => 'x}'], llm_client::extract_json("Here:\n```json\n{\"a\": \"x}\"}\n```\nDone"));
         $this->assertSame(['a' => ['b' => '"{']], llm_client::extract_json('pre {"a": {"b": "\\"{"}} post {"c": 2}'));
         $this->assertNull(llm_client::extract_json('no json here'));

@@ -41,6 +41,7 @@ $courseid = optional_param('courseid', 0, PARAM_INT);
 $categoryid = optional_param('categoryid', 0, PARAM_INT);
 $questionid = optional_param('questionid', 0, PARAM_INT);
 $returnurl = optional_param('returnurl', '', PARAM_LOCALURL);
+$search = optional_param('search', '', PARAM_TEXT);
 
 $question = null;
 if ($questionid && !($question = question_finder::get_question($questionid))) {
@@ -104,6 +105,7 @@ if (!$problem && $questions) {
 
 echo $OUTPUT->header();
 echo $OUTPUT->heading(get_string('newsession', 'tool_promptcoach'));
+echo html_writer::div(\tool_promptcoach\output\guide::link('step-1-create-a-session', 'readmore'), 'mb-3');
 
 if ($problem) {
     echo $OUTPUT->notification($problem, 'error');
@@ -117,6 +119,45 @@ if (!$question) {
         echo $OUTPUT->notification(get_string('noquestionsonsite', 'tool_promptcoach'), 'warning');
         echo $OUTPUT->footer();
         die();
+    }
+
+    // Search by name, or pick a course, a category and a question.
+    echo html_writer::start_tag('form', ['method' => 'get', 'action' => $url->out_omit_querystring(), 'class' => 'mb-3']);
+    echo html_writer::label(
+        get_string('searchquestions', 'tool_promptcoach'),
+        'tool_promptcoach_search',
+        true,
+        ['class' => 'me-2']
+    );
+    echo html_writer::empty_tag('input', [
+        'type' => 'search',
+        'name' => 'search',
+        'id' => 'tool_promptcoach_search',
+        'value' => $search,
+        'class' => 'form-control d-inline-block w-auto me-2',
+    ]);
+    echo html_writer::empty_tag('input', ['type' => 'submit', 'value' => get_string('search'), 'class' => 'btn btn-secondary']);
+    echo html_writer::end_tag('form');
+    if ($search !== '') {
+        $found = question_finder::search($search);
+        if (!$found) {
+            echo $OUTPUT->notification(get_string('noquestionsfound', 'tool_promptcoach', s($search)), 'info');
+        } else {
+            $items = [];
+            foreach ($found as $match) {
+                $items[] = html_writer::link(
+                    new moodle_url('/admin/tool/promptcoach/setup.php', ['questionid' => $match->id]),
+                    get_string('questionlabel', 'tool_promptcoach', [
+                        'name' => format_string($match->name),
+                        'count' => $match->samplecount,
+                    ])
+                ) . ' ' . html_writer::span(get_string('questionwhere', 'tool_promptcoach', [
+                    'course' => $courses[$match->course] ?? '',
+                    'category' => format_string($match->categoryname),
+                ]), 'text-muted small');
+            }
+            echo html_writer::alist($items, ['class' => 'mb-3']);
+        }
     }
 
     $select = new single_select($url, 'courseid', $courses, $courseid, ['' => 'choosedots']);

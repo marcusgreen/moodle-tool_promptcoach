@@ -76,7 +76,7 @@ class provider_call {
                     return ['data' => ['generatedcontent' => ''] + $data, 'model' => $response->get_model_used(),
                         'latencyms' => $latency];
                 }
-                $detail = trim($response->get_error() . ': ' . $response->get_errormessage(), ': ');
+                $detail = trim(self::error_name($response) . ': ' . $response->get_errormessage(), ': ');
                 $error = provider_exception::from_status($provider->name, $response->get_errorcode(), $detail);
             }
 
@@ -109,9 +109,20 @@ class provider_call {
     }
 
     /**
+     * Short error name of a failed response, or '' before Moodle 5.1, which has only the code and message.
+     *
+     * @param response_base $response
+     * @return string
+     */
+    private static function error_name(response_base $response): string {
+        return method_exists($response, 'get_error') ? $response->get_error() : '';
+    }
+
+    /**
      * Record the call in the core AI action register, as manager::process_action() would.
      *
-     * Best effort: a logging failure must not lose the result.
+     * Best effort: a logging failure must not lose the result. The error field is dropped by
+     * insert_record() before Moodle 5.1, where the register has no such column.
      *
      * @param provider $provider
      * @param generate_text $action
@@ -128,7 +139,7 @@ class provider_call {
                 'contextid' => $action->get_configuration('contextid'),
                 'provider' => $provider->get_name(),
                 'errorcode' => $response->get_errorcode(),
-                'error' => $response->get_error(),
+                'error' => self::error_name($response),
                 'errormessage' => $response->get_errormessage(),
                 'timecreated' => $action->get_configuration('timecreated'),
                 'timecompleted' => $response->get_timecreated(),

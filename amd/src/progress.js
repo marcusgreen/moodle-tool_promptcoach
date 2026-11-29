@@ -23,8 +23,58 @@
 
 import {call as fetchMany} from 'core/ajax';
 import Notification from 'core/notification';
+import {getString} from 'core/str';
 
 const POLL_MS = 3000;
+
+/**
+ * When this browser first saw the session's progress, kept across the page's reloads.
+ *
+ * Storage can be unavailable, for example in a private window; the estimate then starts again
+ * after each reload.
+ *
+ * @param {Number} sessionid
+ * @param {Number} completed calls completed now
+ * @returns {{time: Number, completed: Number}}
+ */
+const firstSeen = (sessionid, completed) => {
+    const key = `tool_promptcoach_progress_${sessionid}`;
+    const now = {time: Date.now(), completed};
+    try {
+        const stored = JSON.parse(window.sessionStorage.getItem(key));
+        // A run that started again counts from zero.
+        if (stored && stored.completed <= completed) {
+            return stored;
+        }
+        window.sessionStorage.setItem(key, JSON.stringify(now));
+    } catch (e) {
+        // Without storage the estimate is per page load.
+    }
+    return now;
+};
+
+/**
+ * Show how long the rest should take, from the rate of calls since the progress was first seen.
+ *
+ * @param {HTMLElement} region
+ * @param {{time: Number, completed: Number}} start
+ * @param {Object} progress
+ */
+const showEstimate = (region, start, progress) => {
+    const done = progress.completed - start.completed;
+    const elapsed = Date.now() - start.time;
+    if (!region || done < 2 || elapsed <= 0 || progress.completed >= progress.total) {
+        return;
+    }
+    const minutes = Math.ceil((progress.total - progress.completed) * elapsed / done / 60000);
+    const promise = minutes <= 1
+        ? getString('timeleft_lessthanminute', 'tool_promptcoach')
+        : getString('timeleft', 'tool_promptcoach', minutes);
+    promise.then((text) => {
+        region.textContent = text;
+        return text;
+    }).catch(Notification.exception);
+};
 
 /**
  * Fetch progress.
@@ -49,6 +99,8 @@ export const init = (sessionid) => {
     }
     const bar = root.querySelector('[data-region="progress"]');
     const lastcompleted = bar ? parseInt(bar.getAttribute('aria-valuenow'), 10) : 0;
+    const start = firstSeen(sessionid, lastcompleted);
+    const eta = root.querySelector('[data-region="eta"]');
 
     const poll = () => {
         getProgress(sessionid).then((progress) => {
@@ -59,6 +111,7 @@ export const init = (sessionid) => {
                 bar.querySelector('[data-region="progresstext"]').textContent =
                     `${progress.stage} ${progress.completed} / ${progress.total}`.trim();
             }
+            showEstimate(eta, start, progress);
             if (!['queued', 'running', 'generating'].includes(progress.status)) {
                 window.location.reload();
                 return;

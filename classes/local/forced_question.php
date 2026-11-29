@@ -113,7 +113,7 @@ class forced_question extends \qtype_aitext_question {
         try {
             $result = provider_call::send($this->provider, $action);
         } catch (provider_exception $e) {
-            // grade_response() swallows exceptions, so keep the error for the evaluator.
+            // The grade_response() method swallows exceptions, so keep the error for the evaluator.
             if ($purpose === 'feedback') {
                 $this->lasterror = $e->getMessage();
                 $this->lastexception = $e;

@@ -133,6 +133,74 @@ class case_manager {
     }
 
     /**
+     * Mark the coach's expected marks and feedback of some cases as checked by a person.
+     *
+     * Cases that still need a mark are left alone: there is nothing to accept.
+     *
+     * @param \stdClass $session
+     * @param int[] $caseids
+     * @return int cases accepted
+     */
+    public static function accept(\stdClass $session, array $caseids): int {
+        global $DB;
+        self::require_draft($session);
+        if (!$caseids) {
+            return 0;
+        }
+        [$insql, $params] = $DB->get_in_or_equal(array_map('intval', $caseids), SQL_PARAMS_NAMED);
+        $where = "sessionid = :sessionid AND expectationby = :coach AND id $insql";
+        $params += ['sessionid' => $session->id, 'coach' => self::BY_COACH];
+        $count = $DB->count_records_select('tool_promptcoach_case', $where, $params);
+        $DB->set_field_select('tool_promptcoach_case', 'expectationby', self::BY_HUMAN, $where, $params);
+        return $count;
+    }
+
+    /**
+     * Set the expected mark of a case, which marks its expectation as checked by a person.
+     *
+     * @param \stdClass $session
+     * @param int $caseid
+     * @param float $mark in marks, 0 to the question's default mark
+     * @throws moodle_exception if the mark is out of range
+     */
+    public static function set_mark(\stdClass $session, int $caseid, float $mark): void {
+        global $DB;
+        self::require_draft($session);
+        $max = (float) $session->defaultmark;
+        if ($mark < 0 || $mark > $max) {
+            throw new moodle_exception('err_markrange', 'tool_promptcoach', '', format_float($max, -1));
+        }
+        $case = $DB->get_record('tool_promptcoach_case', ['id' => $caseid, 'sessionid' => $session->id], '*', MUST_EXIST);
+        $DB->update_record('tool_promptcoach_case', (object) [
+            'id' => $case->id,
+            'expectedfraction' => $max > 0 ? $mark / $max : 0,
+            'expectationby' => self::BY_HUMAN,
+        ]);
+    }
+
+    /**
+     * Put a case in the train or holdout split, and lock it so reassigning the splits keeps it there.
+     *
+     * Anchors are always train.
+     *
+     * @param \stdClass $session
+     * @param int $caseid
+     * @param string $split SPLIT_TRAIN or SPLIT_HOLDOUT
+     */
+    public static function set_split(\stdClass $session, int $caseid, string $split): void {
+        global $DB;
+        self::require_draft($session);
+        $case = $DB->get_record('tool_promptcoach_case', ['id' => $caseid, 'sessionid' => $session->id], '*', MUST_EXIST);
+        if (!in_array($split, [self::SPLIT_TRAIN, self::SPLIT_HOLDOUT], true)) {
+            throw new \coding_exception('Unknown split ' . $split);
+        }
+        if ($case->source === self::SOURCE_ANCHOR) {
+            throw new moodle_exception('err_anchorsplit', 'tool_promptcoach');
+        }
+        $DB->update_record('tool_promptcoach_case', (object) ['id' => $case->id, 'split' => $split, 'locked' => 1]);
+    }
+
+    /**
      * Assign train/holdout splits to unlocked, non-anchor cases.
      *
      * Cases are ordered by category so the holdout picks are spread over categories (and so over
@@ -182,6 +250,16 @@ class case_manager {
             return 'err_toomanycalls';
         }
         return null;
+    }
+
+    /**
+     * Whether any of the cases is in the nonsense category.
+     *
+     * @param \stdClass[] $cases
+     * @return bool
+     */
+    public static function has_nonsense(array $cases): bool {
+        return (bool) array_filter($cases, fn($c) => $c->category === 'nonsense');
     }
 
     /**

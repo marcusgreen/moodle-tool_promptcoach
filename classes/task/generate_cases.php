@@ -51,13 +51,21 @@ class generate_cases extends \core\task\adhoc_task {
             return;
         }
         $error = null;
+        $stored = 0;
         try {
-            $stored = case_generator::run($session, (int) ($data->count ?? 0), !empty($data->import));
+            $stored = case_generator::run(
+                $session,
+                (int) ($data->count ?? 0),
+                !empty($data->import),
+                (array) ($data->categories ?? [])
+            );
             mtrace("tool_promptcoach session {$sessionid}: {$stored} cases stored");
         } catch (\Throwable $e) {
             $error = $e->getMessage();
             mtrace("tool_promptcoach case generation for session {$sessionid} failed: {$error}");
         }
+        // A cancelled generation is no longer generating, and its user needs no message.
+        $cancelled = !session_manager::still($sessionid, session_manager::STATUS_GENERATING);
         $DB->set_field(
             'tool_promptcoach_session',
             'status',
@@ -65,5 +73,8 @@ class generate_cases extends \core\task\adhoc_task {
             ['id' => $sessionid, 'status' => session_manager::STATUS_GENERATING]
         );
         session_manager::set_progress($sessionid, ['stage' => '', 'lasterror' => $error]);
+        if (!$cancelled) {
+            \tool_promptcoach\local\notifier::cases_generated($session, (int) $this->get_userid(), $stored, $error);
+        }
     }
 }
